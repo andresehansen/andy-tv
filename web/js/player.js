@@ -43,6 +43,17 @@
   let ytPlayingFallbackTimer = null;
   let ytRevealTimer = null;
 
+  // Cola RSS de videos individuales para canales youtube-playlist:
+  // Reproducir video por video con loadVideoById (NO loadPlaylist) elimina los carteles ⏮ ❚❚ ⏭
+  // de YouTube y hace el zapping instantáneo (0 ms) con título actual + siguiente en el OSD.
+  const YT_PL_CACHE_KEY = "andytv_yt_pl_cache_v1";
+  const YT_PL_TTL_MS = 30 * 60 * 1000;
+  let ytPlaylistCache = {};
+  let ytPlaylistCursor = {};
+  let ytQueueActive = null; // { playlistId, items, index }
+  let ytQueueConsecutiveErrors = 0;
+  let ytPrewarmRunning = false;
+
   let hlsScriptPromise = null;
   let hlsInstance = null;
   let embedTimeout = null;
@@ -107,6 +118,114 @@
     document.head.appendChild(tag);
   }
 
+  function decodeXmlEntities(str) {
+    return String(str || "")
+      .replace(/&amp;/g, "&")
+      .replace(/&quot;/g, "\"")
+      .replace(/&#39;|&apos;/g, "'")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .trim();
+  }
+
+  function parseYouTubePlaylistFeed(xmlText) {
+    const items = [];
+    const seen = new Set();
+    const re = /<entry\b[\s\S]*?<yt:videoId>([a-zA-Z0-9_-]{11})<\/yt:videoId>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<\/entry>/g;
+    let m;
+    while ((m = re.exec(String(xmlText || ""))) !== null) {
+      const id = m[1];
+      if (!seen.has(id)) {
+        seen.add(id);
+        items.push({ id, title: decodeXmlEntities(m[2]) || "Video en emisión" });
+      }
+    }
+    return items;
+  }
+
+  function loadPlaylistCacheFromStorage() {
+    try {
+      const raw = localStorage.getItem(YT_PL_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") ytPlaylistCache = parsed;
+      }
+    } catch (e) {}
+  }
+
+  function savePlaylistCacheToStorage() {
+    try { localStorage.setItem(YT_PL_CACHE_KEY, JSON.stringify(ytPlaylistCache)); } catch (e) {}
+  }
+
+  async function fetchPlaylistQueue(playlistId) {
+    if (!playlistId) return [];
+    const now = Date.now();
+    const cached = ytPlaylistCache[playlistId];
+    if (cached && Array.isArray(cached.items) && cached.items.length > 0 && (now - cached.fetchedAt) < YT_PL_TTL_MS) {
+      return cached.items;
+    }
+    const feedUrl = `https://www.youtube.com/feeds/videos.xml?playlist_id=${encodeURIComponent(playlistId)}`;
+    let xml = "";
+    try {
+      const res = await fetch(getProxiedUrl(feedUrl), { cache: "no-store" });
+      if (res && res.ok) xml = await res.text();
+    } catch (e) {}
+    if (!xml) {
+      try {
+        const res2 = await fetch(feedUrl, { cache: "no-store" });
+        if (res2 && res2.ok) xml = await res2.text();
+      } catch (e) {}
+    }
+    const items = parseYouTubePlaylistFeed(xml);
+    if (items.length > 0) {
+      ytPlaylistCache[playlistId] = { items, fetchedAt: now };
+      savePlaylistCacheToStorage();
+      return items;
+    }
+    return (cached && Array.isArray(cached.items)) ? cached.items : [];
+  }
+
+  function prewarmPlaylistQueues(list) {
+    if (ytPrewarmRunning || !Array.isArray(list) || !list.length) return;
+    const pids = [];
+    const seen = new Set();
+    list.forEach(ch => {
+      (ch.sources || []).forEach(s => {
+        if (s && s.type === "youtube-playlist" && s.ytPlaylistId && !seen.has(s.ytPlaylistId)) {
+          seen.add(s.ytPlaylistId);
+          pids.push(s.ytPlaylistId);
+        }
+      });
+    });
+    if (!pids.length) return;
+    ytPrewarmRunning = true;
+    (async () => {
+      try {
+        for (let i = 0; i < pids.length; i += 3) {
+          const batch = pids.slice(i, i + 3);
+          await Promise.all(batch.map(pid => fetchPlaylistQueue(pid).catch(() => [])));
+          await new Promise(r => setTimeout(r, 250));
+        }
+      } finally {
+        ytPrewarmRunning = false;
+      }
+    })();
+  }
+
+  function advancePlaylistQueue(fromError) {
+    if (!ytQueueActive || !ytQueueActive.items || !ytQueueActive.items.length) return false;
+    const { playlistId, items } = ytQueueActive;
+    const nextIdx = (ytQueueActive.index + 1) % items.length;
+    ytQueueActive.index = nextIdx;
+    ytPlaylistCursor[playlistId] = nextIdx;
+    const item = items[nextIdx];
+    const upcoming = items[(nextIdx + 1) % items.length];
+    hooks.onVideoTitle(item.title, upcoming ? upcoming.title : "");
+    if (!fromError) ytQueueConsecutiveErrors = 0;
+    mountOrLoadYouTube(item.id, true);
+    return true;
+  }
+
   function revealYtHost() {
     clearTimeout(ytRevealTimer);
     const host = getYtHostEl();
@@ -121,20 +240,24 @@
     ytRevealTimer = setTimeout(revealYtHost, 1600);
   }
 
-  function mountOrLoadYouTube(videoId) {
+  function mountOrLoadYouTube(videoId, keepPlaylistQueue) {
     const host = getYtHostEl();
     const iframe = getIframeEl();
     if (!host) return;
 
     // Evitar recargar el mismo videoId que ya está activo
-    if (activeEngine === "youtube" && !ytCurrentPlaylistId && ytCurrentVideoId === videoId && (ytPlayerReady || ytFallbackActive)) {
+    if (activeEngine === "youtube" && !keepPlaylistQueue && !ytCurrentPlaylistId && ytCurrentVideoId === videoId && (ytPlayerReady || ytFallbackActive)) {
       host.style.display = ytFallbackActive ? "none" : "block";
       revealYtHost();
       return;
     }
     clearTimeout(ytPlayingFallbackTimer);
     ytCurrentVideoId = videoId;
-    ytCurrentPlaylistId = null;
+    if (!keepPlaylistQueue) {
+      ytCurrentPlaylistId = null;
+      ytQueueActive = null;
+      ytQueueConsecutiveErrors = 0;
+    }
 
     if (ytPlayer && ytPlayerReady && typeof ytPlayer.loadVideoById === "function") {
       // Asegurar que no haya ningún iframe fallback corriendo en paralelo
@@ -143,7 +266,7 @@
       host.style.display = "block";
       maskYtHostBriefly();
       try {
-        // loadVideoById ya inicia reproducción automática; NO llamar playVideo() encima para evitar tartamudeo
+        // loadVideoById reproduce un video individual limpio (SIN carteles ⏮ ❚❚ ⏭ de playlist)
         ytPlayer.loadVideoById({ videoId });
         ytPlayingFallbackTimer = setTimeout(() => { revealYtHost(); hooks.onPlaying({ engine: "youtube" }); }, 1400);
         return;
@@ -191,19 +314,35 @@
           onStateChange: (ev) => {
             if (ev.data === 1) {
               clearTimeout(ytPlayingFallbackTimer);
+              ytQueueConsecutiveErrors = 0;
               revealYtHost();
               hooks.onPlaying({ engine: "youtube" });
-              try {
-                const vd = ev.target.getVideoData && ev.target.getVideoData();
-                if (vd && vd.title && ytCurrentPlaylistId) hooks.onVideoTitle(vd.title);
-              } catch (e) {}
-            } else if ((ev.data === -1 || ev.data === 5) && ytCurrentPlaylistId) {
-              // Ocultar brevemente la transición entre videos de playlist para evitar destellos de UI
+              if (ytQueueActive && ytQueueActive.items && ytQueueActive.items[ytQueueActive.index]) {
+                const cur = ytQueueActive.items[ytQueueActive.index];
+                const nxt = ytQueueActive.items[(ytQueueActive.index + 1) % ytQueueActive.items.length];
+                hooks.onVideoTitle(cur.title, nxt ? nxt.title : "");
+              } else if (ytCurrentPlaylistId) {
+                try {
+                  const vd = ev.target.getVideoData && ev.target.getVideoData();
+                  if (vd && vd.title) hooks.onVideoTitle(vd.title, "");
+                } catch (e) {}
+              }
+            } else if (ev.data === 0 && ytQueueActive) {
+              // Fin de video en cola simulada -> avanzar automáticamente al siguiente sin UI de playlist
+              advancePlaylistQueue(false);
+            } else if ((ev.data === -1 || ev.data === 5) && (ytQueueActive || ytCurrentPlaylistId)) {
               maskYtHostBriefly();
             }
             if (root.AndyTimeshift) root.AndyTimeshift.pollState();
           },
-          onError: (ev) => handlePlaybackFailure("YT_ERROR_" + ev.data, "Señal YouTube no disponible")
+          onError: (ev) => {
+            if (ytQueueActive && ytQueueActive.items && ytQueueActive.items.length > 1 && ytQueueConsecutiveErrors < 4) {
+              ytQueueConsecutiveErrors++;
+              advancePlaylistQueue(true);
+              return;
+            }
+            handlePlaybackFailure("YT_ERROR_" + ev.data, "Señal YouTube no disponible");
+          }
         }
       });
       return;
@@ -224,7 +363,7 @@
     }
   }
 
-  function mountOrLoadYouTubePlaylist(playlistId) {
+  async function mountOrLoadYouTubePlaylist(playlistId, expectedChannelIdx) {
     const host = getYtHostEl();
     const iframe = getIframeEl();
     if (!host || !playlistId) return;
@@ -235,8 +374,25 @@
       return;
     }
     clearTimeout(ytPlayingFallbackTimer);
-    ytCurrentVideoId = null;
     ytCurrentPlaylistId = playlistId;
+    ytQueueConsecutiveErrors = 0;
+
+    // 1. Camino preferido: cola RSS de videos individuales (cero botones ⏮ ❚❚ ⏭ y zapping instantáneo)
+    const items = await fetchPlaylistQueue(playlistId).catch(() => []);
+    if (expectedChannelIdx !== undefined && currentIndex !== expectedChannelIdx) return;
+    if (items.length > 0) {
+      const idx = (ytPlaylistCursor[playlistId] || 0) % items.length;
+      ytQueueActive = { playlistId, items, index: idx };
+      const cur = items[idx];
+      const nxt = items[(idx + 1) % items.length];
+      hooks.onVideoTitle(cur.title, nxt ? nxt.title : "");
+      mountOrLoadYouTube(cur.id, true);
+      return;
+    }
+
+    // 2. Respaldo si el feed RSS no respondió: loadPlaylist nativo de YouTube
+    ytQueueActive = null;
+    ytCurrentVideoId = null;
 
     if (ytPlayer && ytPlayerReady && typeof ytPlayer.loadPlaylist === "function") {
       if (iframe) { iframe.src = ""; iframe.style.display = "none"; }
@@ -295,7 +451,7 @@
               hooks.onPlaying({ engine: "youtube" });
               try {
                 const vd = ev.target.getVideoData && ev.target.getVideoData();
-                if (vd && vd.title) hooks.onVideoTitle(vd.title);
+                if (vd && vd.title) hooks.onVideoTitle(vd.title, "");
               } catch (e) {}
             } else if ((ev.data === -1 || ev.data === 5) && ytCurrentPlaylistId) {
               maskYtHostBriefly();
@@ -328,6 +484,8 @@
     const host = getYtHostEl();
     ytCurrentVideoId = null;
     ytCurrentPlaylistId = null;
+    ytQueueActive = null;
+    ytQueueConsecutiveErrors = 0;
     ytFallbackActive = false;
     if (ytPlayer && ytPlayerReady) {
       try {
@@ -513,7 +671,7 @@
     } else if (sourceType === "youtube-playlist") {
       activeEngine = "youtube";
       setReferrerPolicy("strict-origin-when-cross-origin");
-      mountOrLoadYouTubePlaylist(source.ytPlaylistId);
+      mountOrLoadYouTubePlaylist(source.ytPlaylistId, targetIdx);
     } else if (sourceType === "embed") {
       pauseYouTubeIfActive();
       activeEngine = "embed";
@@ -697,13 +855,21 @@
     if (channel.sources.length === 1) {
       const only = channel.sources[0];
       // En canales simulados YouTube Playlist, el botón Señal/Amarillo salta al siguiente video!
-      if (only.type === "youtube-playlist" && ytPlayer && ytPlayerReady && typeof ytPlayer.nextVideo === "function") {
-        try {
-          maskYtHostBriefly();
-          ytPlayer.nextVideo();
-          hooks.onToast({ number: channel.number, name: channel.name, subtitle: "Siguiente video..." });
+      if (only.type === "youtube-playlist") {
+        if (ytQueueActive && ytQueueActive.items && ytQueueActive.items.length > 1) {
+          advancePlaylistQueue(false);
+          const curItem = ytQueueActive.items[ytQueueActive.index];
+          hooks.onToast({ number: channel.number, name: channel.name, subtitle: curItem ? curItem.title : "Siguiente video..." });
           return;
-        } catch (e) {}
+        }
+        if (ytPlayer && ytPlayerReady && typeof ytPlayer.nextVideo === "function") {
+          try {
+            maskYtHostBriefly();
+            ytPlayer.nextVideo();
+            hooks.onToast({ number: channel.number, name: channel.name, subtitle: "Siguiente video..." });
+            return;
+          } catch (e) {}
+        }
       }
       hooks.onToast({
         number: channel.number,
@@ -783,10 +949,12 @@
   function init(channelList, callbackHooks) {
     channels = channelList || [];
     hooks = Object.assign(hooks, callbackHooks || {});
+    loadPlaylistCacheFromStorage();
     restorePreferences();
     // Precargar la API de YouTube en segundo plano al iniciar para que el primer canal YT cargue sin doble arranque
     setTimeout(ensureYtApi, 600);
     setTimeout(prewarmTelefeToken, 2000);
+    setTimeout(() => prewarmPlaylistQueues(channels), 2400);
     if (root.AndyTimeshift) {
       root.AndyTimeshift.init({
         getEngine: () => activeEngine,
@@ -798,7 +966,11 @@
   }
 
   root.AndyPlayer = {
-    init, setChannels: (list) => { channels = list || []; },
+    init,
+    setChannels: (list) => {
+      channels = list || [];
+      setTimeout(() => prewarmPlaylistQueues(channels), 900);
+    },
     openChannel, commitChannelPlay, changeChannelRelative,
     switchChannelSourceManual, stopPlayback, cycleAspectRatio,
     setLoudnessGain, setMaxVideoHeight, getProxiedUrl,
@@ -811,6 +983,7 @@
     getLoudnessGain: () => currentLoudnessMb,
     getMaxVideoHeight: () => currentMaxHeight,
     getStreamInfo: () => lastStreamInfo,
+    _internals: { parseYouTubePlaylistFeed, decodeXmlEntities },
     CLOUDFLARE_PROXY_URL
   };
 })(typeof window !== "undefined" ? window : globalThis);

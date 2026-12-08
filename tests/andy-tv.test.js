@@ -174,3 +174,21 @@ test("channels.js y scripts web: exporta window.DEFAULT_CHANNELS sincronizado co
     new vm.Script(code, { filename: file });
   }
 });
+
+test("AndyPlayer RSS queue: parsea videos de feed YouTube Atom y decodifica entidades", () => {
+  const playerCode = fs.readFileSync(path.join(__dirname, "..", "web", "js", "player.js"), "utf8");
+  const ctx = { window: {}, setTimeout: () => 0, clearTimeout: () => {}, localStorage: { getItem: () => null, setItem: () => {} } };
+  ctx.globalThis = ctx;
+  vm.runInNewContext(playerCode, ctx);
+  const sampleXml = `
+    <feed>
+      <entry><yt:videoId>tanMSD59hc8</yt:videoId><title>Top 10 Onboards &amp; Radio | Abu Dhabi GP</title></entry>
+      <entry><yt:videoId>_95aLN4dezE</yt:videoId><title>GP On &#39;Relentless&#39; Verstappen</title></entry>
+      <entry><yt:videoId>tanMSD59hc8</yt:videoId><title>Duplicado</title></entry>
+    </feed>`;
+  const items = ctx.window.AndyPlayer._internals.parseYouTubePlaylistFeed(sampleXml);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].id, "tanMSD59hc8");
+  assert.equal(items[0].title, "Top 10 Onboards & Radio | Abu Dhabi GP");
+  assert.equal(items[1].title, "GP On 'Relentless' Verstappen");
+});

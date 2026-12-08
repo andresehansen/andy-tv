@@ -918,9 +918,11 @@
       onLoading: (txt) => showLoading(txt),
       onPlaying: (ev) => { hideLoading(); updateStreamBadges(ev && ev.info ? ev.info : root.AndyPlayer.getStreamInfo()); },
       onStreamInfo: (info) => updateStreamBadges(info),
-      onVideoTitle: (title) => {
+      onVideoTitle: (title, nextTitle) => {
         const el = document.getElementById("osd-prog-title");
         if (el && title) el.textContent = title;
+        const nx = document.getElementById("osd-prog-next");
+        if (nx && nextTitle) nx.textContent = nextTitle;
       },
       onErrorNotice: (title, desc) => showErrorNotice(title, desc),
       onToast: (t) => showToast(t)
