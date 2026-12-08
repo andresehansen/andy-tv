@@ -1,0 +1,24 @@
+{
+  "webVersion": "3.1.0-202612081537",
+  "apkVersionCode": 310,
+  "apkVersionName": "3.1.0",
+  "apkUrl": "ANDY-TV-release.apk",
+  "generatedAt": "2026-12-08T15:37:22.859293+00:00",
+  "files": [
+    "canal.html",
+    "channels.js",
+    "channels.json",
+    "css/app.css",
+    "hls.min.js",
+    "index.html",
+    "js/epg.js",
+    "js/gist-loader.js",
+    "js/player.js",
+    "js/qr.js",
+    "js/remote.js",
+    "js/source-health.js",
+    "js/timeshift.js",
+    "js/ui.js",
+    "robots.txt"
+  ]
+}

@@ -1,0 +1,26 @@
+name: Daily EPG & Stream Health Check
+
+on:
+  schedule:
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch Argentina XMLTV EPG
+        run: python tools/fetch_epg.py
+      - name: Probe Stream Sources
+        run: python tools/check_sources.py
+      - name: Commit updated EPG and Health
+        run: |
+          git config user.name "ANDY-TV Bot"
+          git config user.email "bot@andy-tv.local"
+          git add web/epg.json web/health.json || true
+          git diff --cached --quiet || git commit -m "chore: update daily EPG and source health"
+          git push || true

@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+  <meta name="referrer" id="meta-referrer" content="strict-origin-when-cross-origin">
+  <title>ANDY-TV</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+  <!-- ==================== VISTA PRINCIPAL: GRILLA 10-FOOT ==================== -->
+  <main id="view-home">
+    <header class="app-header">
+      <div class="brand-title">
+        <svg viewBox="0 0 108 108" width="44" height="44" aria-hidden="true">
+          <rect x="18" y="30" width="72" height="48" rx="9" fill="#0f172a" stroke="#38bdf8" stroke-width="3.5"/>
+          <path d="M45,30 L35,18 M63,30 L73,18" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="35" cy="18" r="3" fill="#facc15"/>
+          <circle cx="73" cy="18" r="3" fill="#facc15"/>
+          <polygon points="46,43 68,54 46,65" fill="#facc15"/>
+          <circle cx="80" cy="40" r="3.5" fill="#ef4444"/>
+          <path d="M40,86 L68,86" stroke="#94a3b8" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>
+        <h1>
+          ANDY<span class="brand-dash">-</span><span class="brand-tv">TV</span>
+          <span class="badge-live">EN VIVO</span>
+        </h1>
+      </div>
+
+      <!-- Sin pills de categorías: solo acciones útiles + reloj -->
+      <div class="header-actions">
+        <button class="header-action-btn" id="btn-open-guide" tabindex="0">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>
+          <span>Guía TV</span>
+        </button>
+        <button class="header-action-btn" id="btn-open-m3u" tabindex="0">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/></svg>
+          <span>M3U / QR</span>
+        </button>
+        <button class="header-action-btn" id="btn-open-settings" tabindex="0">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Ajustes</span>
+          <span class="sleep-pill-tag" id="header-sleep-badge"></span>
+        </button>
+        <button class="header-action-btn" id="btn-sync-cloud" tabindex="0">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          <span>Actualizar</span>
+        </button>
+        <span class="clock-display" id="tv-clock">--:--</span>
+      </div>
+    </header>
+
+    <div class="grid-scroll-wrapper">
+      <section class="channels-grid" id="channels-container" aria-label="Lista de canales"></section>
+    </div>
+
+    <footer class="app-footer">
+      <div class="remote-hints">
+        <span class="hint-item"><span class="key-badge">◄ ▲ ▼ ►</span> Navegar</span>
+        <span class="hint-item"><span class="key-badge">OK</span> Ver canal</span>
+        <span class="hint-item"><span class="key-badge">Mantener OK</span> Favorito</span>
+        <span class="hint-item"><span class="key-badge">⏮ / ⏭</span> Retroceder / Avanzar en vivo</span>
+        <span class="hint-item"><span class="key-badge">CH+ / CH-</span> Zapping</span>
+      </div>
+      <span>ANDY-TV · Uso personal</span>
+    </footer>
+  </main>
+
+  <!-- ==================== VISTA REPRODUCTOR FULLSCREEN ==================== -->
+  <section id="view-player">
+    <div class="video-container" id="video-wrapper">
+      <div class="video-stage" id="video-stage">
+        <video id="tv-video" playsinline webkit-playsinline style="display:none;"></video>
+        <div id="yt-player-host" style="display:none;"></div>
+        <iframe id="tv-iframe" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen playsinline style="display:none;"></iframe>
+      </div>
+
+      <!-- Toast de Zapping -->
+      <div class="zapping-toast" id="zapping-toast">
+        <span class="toast-num" id="toast-num">1</span>
+        <div class="toast-text-col">
+          <span class="toast-name" id="toast-name">TN</span>
+          <span class="toast-sub" id="toast-sub" style="display:none;"></span>
+        </div>
+      </div>
+
+      <!-- Indicador central de salto DVR (-15s / -1m / -5m / EN VIVO) -->
+      <div class="dvr-jump-pill" id="dvr-jump-pill">-15s</div>
+
+      <!-- Loader -->
+      <div class="loading-spinner" id="player-loading">
+        <div class="spinner"></div>
+        <span id="loading-text">Sintonizando...</span>
+      </div>
+
+      <!-- Aviso de error -->
+      <div class="channel-notice-card" id="channel-notice">
+        <h2 id="notice-title">Señal no disponible</h2>
+        <p id="notice-desc">El servidor de la emisora no responde en este momento.</p>
+        <div class="modal-actions" style="justify-content:center;">
+          <button class="btn-tv-control primary" id="btn-notice-switch-source" style="display:none;" tabindex="0">Probar otra señal</button>
+          <button class="btn-tv-control" id="btn-notice-retry" tabindex="0">Reintentar</button>
+          <button class="btn-tv-control" id="btn-notice-back" tabindex="0">Volver al inicio</button>
+        </div>
+      </div>
+
+      <!-- Overlay principal (Sin barra superior de botones: solo Mini-Guía lateral + Barra inferior unificada) -->
+      <div class="player-overlay hidden" id="player-overlay">
+        <div class="overlay-top overlay-top-right-only">
+          <div class="current-channel-info">
+            <span class="badge-live" id="player-live-badge">VIVO</span>
+            <span class="current-channel-name" id="player-channel-name">Canal</span>
+          </div>
+        </div>
+
+        <!-- Mini-Guía Lateral Enriquecida -->
+        <div class="overlay-middle">
+          <span class="channel-menu-label">Mini-Guía · ▲▼ previsualizar · OK sintonizar</span>
+          <div class="channel-selector-bar" id="channel-selector-bar"></div>
+        </div>
+
+        <!-- Barra Inferior Única Unificada: Info Programa + Progreso/DVR + TODOS los controles juntos -->
+        <div class="player-bottom-stack hidden" id="player-bottom-stack">
+          <div class="player-osd-bottom" id="player-osd-bottom">
+            <div class="dvr-limit-notice" id="dvr-limit-notice"></div>
+
+            <div class="osd-main">
+              <div class="osd-channel-badge" id="osd-channel-num">1</div>
+              <div class="osd-details">
+                <div class="osd-row-top">
+                  <span class="osd-channel-name" id="osd-channel-name">TN</span>
+                  <span class="osd-program-now" id="osd-prog-title">En Vivo</span>
+                  <span class="osd-tech-badge" id="osd-tech-badge"></span>
+                  <span class="osd-program-time" id="osd-prog-time"></span>
+                  <span class="osd-clock" id="osd-clock">--:--</span>
+                </div>
+
+                <!-- Barra Única: avance del programa + zona DVR retrocedible + cursor interactivo -->
+                <div class="unified-bar-row">
+                  <span class="unified-time-edge" id="osd-start-time">--:--</span>
+                  <div class="dvr-timeline-track unified-track" id="dvr-timeline-track">
+                    <div class="osd-progress-bar" id="osd-prog-progress" style="width:50%;"></div>
+                    <div class="dvr-window-zone" id="dvr-window-zone" style="left:45%;width:5%;"></div>
+                    <div class="dvr-live-marker" id="dvr-live-marker" style="left:50%;"></div>
+                    <div class="dvr-timeline-thumb" id="dvr-timeline-thumb" style="left:50%;"></div>
+                  </div>
+                  <span class="unified-time-edge" id="osd-end-time">--:--</span>
+                  <span class="dvr-offset-label" id="dvr-offset-label">EN VIVO</span>
+                </div>
+
+                <!-- Fila única de controles: DVR (⏮ ❚❚/▶ ⏭ 🔴) + Acciones (Inicio, Último, Señal, Ajustar, Fav, Ajustes) -->
+                <div class="osd-controls-footer">
+                  <div class="dvr-controls-row" id="unified-controls-row">
+                    <button class="btn-dvr" id="btn-dvr-rewind" tabindex="0" title="Retroceder 15s (mantener: 1m / 5m)">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                      <span>-15s</span>
+                    </button>
+                    <button class="btn-dvr" id="btn-dvr-playpause" tabindex="0" title="Reproducir / Pausa">
+                      <span class="icon-play" style="display:none;">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                      </span>
+                      <span class="icon-pause" style="display:inline-flex;">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+                      </span>
+                      <span class="btn-dvr-text">Pausa</span>
+                    </button>
+                    <button class="btn-dvr" id="btn-dvr-forward" tabindex="0" title="Avanzar 15s (mantener: 1m / 5m)">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                      <span>+15s</span>
+                    </button>
+                    <button class="btn-dvr btn-dvr-live" id="btn-dvr-live" tabindex="0" title="Volver al contenido en vivo">
+                      <span class="rec-dot"></span>
+                      <span>VIVO</span>
+                    </button>
+
+                    <span class="controls-divider" aria-hidden="true"></span>
+
+                    <button class="btn-dvr btn-action-primary" id="btn-back" tabindex="0" title="Volver a la grilla de canales">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                      <span class="btn-lbl">Inicio</span>
+                    </button>
+                    <button class="btn-dvr" id="btn-recall" style="display:none;" tabindex="0" title="Último canal (Verde / R)">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+                      <span class="btn-lbl">Último</span>
+                    </button>
+                    <button class="btn-dvr" id="btn-switch-source" tabindex="0" title="Cambiar fuente de transmisión (Amarillo / S)">
+                      <span class="color-key-dot dot-yellow"></span>
+                      <span class="btn-lbl">Señal 1/1</span>
+                    </button>
+                    <button class="btn-dvr" id="btn-aspect-ratio" tabindex="0" title="Formato de pantalla (Azul / Z)">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/></svg>
+                      <span class="btn-lbl">Ajustar</span>
+                    </button>
+                    <button class="btn-dvr" id="btn-toggle-fav" tabindex="0" title="Favorito (F)">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1z"/></svg>
+                      <span class="btn-lbl">Fav</span>
+                    </button>
+                    <button class="btn-dvr" id="btn-player-settings" tabindex="0" title="Ajustes de audio, calidad y temporizador">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                      <span class="btn-lbl">Ajustes</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Línea compacta meta: Buffer DVR + A continuación -->
+                <div class="osd-meta-footer">
+                  <span class="dvr-window-label" id="dvr-window-label">DVR</span>
+                  <div class="osd-next-inline">
+                    <span class="osd-next-lbl">Luego:</span>
+                    <span class="osd-prog-next" id="osd-prog-next">--</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MODAL: GUÍA TV HORARIA ==================== -->
+  <div class="modal-backdrop" id="guide-modal">
+    <div class="modal-box wide">
+      <div class="modal-header">
+        <h2>Guía de Programación TV</h2>
+        <button class="btn-tv-control" id="btn-close-guide" tabindex="0">Cerrar</button>
+      </div>
+      <div class="guide-grid-body" id="guide-grid-body"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: LISTA M3U + QR COMPANION ==================== -->
+  <div class="modal-backdrop" id="m3u-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>Canales Extra (Gist JSON / M3U / QR)</h2>
+        <button class="btn-tv-control" id="btn-close-m3u" tabindex="0">Cerrar</button>
+      </div>
+      <div class="m3u-layout">
+        <div class="qr-panel">
+          <div id="m3u-qr-box"></div>
+          <span style="font-size:0.8rem;color:#94a3b8;">Escaneá con el celular (mismo Wi-Fi)</span>
+          <span class="qr-code-badge" id="m3u-pair-code">----</span>
+          <span id="m3u-qr-url" style="font-size:0.72rem;color:#38bdf8;word-break:break-all;text-align:center;"></span>
+        </div>
+        <div class="m3u-form-panel">
+          <p>Escaneá el QR para enviar desde el celular tu <b>Gist JSON</b> (enlace común o Raw) o pegalo acá:</p>
+          <input type="url" id="input-gist-url" class="input-m3u" placeholder="https://gist.github.com/usuario/... o enlace Raw">
+          <input type="url" id="input-custom-m3u" class="input-m3u" placeholder="https://ejemplo.com/milista.m3u (opcional)">
+          <div class="modal-actions">
+            <button class="btn-tv-control primary" id="btn-save-m3u" tabindex="0">Guardar y Cargar</button>
+            <button class="btn-tv-control" id="btn-sync-companion" tabindex="0">Recibir del Celular</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: AJUSTES (AUDIO, CALIDAD, SLEEP TIMER) ==================== -->
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>Ajustes de ANDY-TV</h2>
+        <button class="btn-tv-control" id="btn-close-settings" tabindex="0">Cerrar</button>
+      </div>
+
+      <div class="settings-group">
+        <label>Nivelación de Volumen (Loudness Enhancer)</label>
+        <div class="seg-row">
+          <button class="seg-btn" data-loudness="0" tabindex="0">Normal (0 dB)</button>
+          <button class="seg-btn" data-loudness="400" tabindex="0">Suave (+4 dB)</button>
+          <button class="seg-btn" data-loudness="800" tabindex="0">Alto (+8 dB)</button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <label>Límite de Calidad de Video (ABR)</label>
+        <div class="seg-row">
+          <button class="seg-btn" data-quality="0" tabindex="0">Automático (Hasta 1080p)</button>
+          <button class="seg-btn" data-quality="720" tabindex="0">Máx. 720p (Ahorro WiFi)</button>
+          <button class="seg-btn" data-quality="480" tabindex="0">Máx. 480p (Baja velocidad)</button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <label>Temporizador de Apagado (Sleep Timer)</label>
+        <div class="seg-row">
+          <button class="seg-btn" data-sleep="0" tabindex="0">Desactivado</button>
+          <button class="seg-btn" data-sleep="30" tabindex="0">30 min</button>
+          <button class="seg-btn" data-sleep="60" tabindex="0">60 min</button>
+          <button class="seg-btn" data-sleep="90" tabindex="0">90 min</button>
+          <button class="seg-btn" data-sleep="120" tabindex="0">120 min</button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <label>Servidor de Actualización OTA (sin pendrive)</label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="url" id="input-ota-url" class="input-m3u" style="padding:8px 12px;font-size:0.88rem;" placeholder="https://andresehansen.github.io/andy-tv/">
+          <button class="seg-btn" id="btn-save-ota-url" tabindex="0">Guardar</button>
+        </div>
+      </div>
+
+      <div class="settings-footer">
+        <span id="settings-app-version">ANDY-TV v3.1.0</span>
+        <span>Paquete independiente: com.andytv.next</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts modulares (hls.min.js se carga bajo demanda solo si hace falta) -->
+  <script src="channels.js"></script>
+  <script src="js/epg.js"></script>
+  <script src="js/qr.js"></script>
+  <script src="js/gist-loader.js"></script>
+  <script src="js/source-health.js"></script>
+  <script src="js/timeshift.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/remote.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>

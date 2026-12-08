@@ -1,0 +1,89 @@
+plugins {
+    id 'com.android.application'
+}
+
+def localKeystoreFile = rootProject.file("andy-tv-release.jks")
+def keystoreStorePassword = System.getenv("ANDYTV_KEYSTORE_PASS") ?: "andytv2026"
+def keystoreKeyAlias = System.getenv("ANDYTV_KEY_ALIAS") ?: "andytv"
+def keystoreKeyPassword = System.getenv("ANDYTV_KEY_PASS") ?: "andytv2026"
+
+android {
+    namespace 'com.andytv.next'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.andytv.next"
+        minSdk 23
+        targetSdk 34
+        versionCode 310
+        versionName "3.1.0"
+
+        // Aislamiento OTA: WebViewAssetLoader sirve assets/www/ en origen HTTPS local (evita Error 153 de YouTube)
+        buildConfigField "String", "LOCAL_ENTRY_URL", "\"https://appassets.androidplatform.net/assets/www/index.html\""
+        // Servidor OTA dedicado para ANDY-TV (GitHub Pages o configurable a WiFi local en Ajustes)
+        buildConfigField "String", "OTA_BASE_URL", "\"https://andresehansen.github.io/andy-tv/\""
+    }
+
+    signingConfigs {
+        release {
+            if (localKeystoreFile.exists()) {
+                storeFile localKeystoreFile
+                storePassword keystoreStorePassword
+                keyAlias keystoreKeyAlias
+                keyPassword keystoreKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (localKeystoreFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            applicationIdSuffix ".debug"
+            debuggable true
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources {
+            excludes += ['/META-INF/{AL2.0,LGPL2.1}']
+        }
+    }
+}
+
+// Única fuente de verdad: sincroniza automáticamente web/ -> app/src/main/assets/www/
+tasks.register('syncWebAssets', Sync) {
+    from(rootProject.file('web')) {
+        exclude 'ANDY-TV-release.apk', 'ota-manifest.json'
+    }
+    into file('src/main/assets/www')
+}
+
+preBuild.dependsOn(syncWebAssets)
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'androidx.media3:media3-exoplayer:1.4.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'
+    implementation 'androidx.media3:media3-exoplayer-dash:1.4.1'
+    implementation 'androidx.media3:media3-datasource-okhttp:1.4.1'
+    implementation 'androidx.media3:media3-ui:1.4.1'
+    implementation 'androidx.media3:media3-session:1.4.1'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+}

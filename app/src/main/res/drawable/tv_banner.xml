@@ -1,0 +1,47 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+
+    <!-- Fondo oscuro cinematográfico -->
+    <path android:fillColor="#070B14" android:pathData="M0,0h320v180h-320z"/>
+    <!-- Franja superior celeste/dorada -->
+    <path android:fillColor="#38BDF8" android:pathData="M0,0h220v5h-220z"/>
+    <path android:fillColor="#FACC15" android:pathData="M220,0h100v5h-100z"/>
+
+    <!-- Halo sutil -->
+    <path android:fillColor="#0F172A" android:pathData="M78,94m-54,0a54,54 0,1,1 108,0a54,54 0,1,1 -108,0"/>
+
+    <!-- Icono TV moderna -->
+    <path android:strokeColor="#38BDF8" android:strokeWidth="3.2" android:strokeLineCap="round" android:pathData="M62,62 L48,46 M94,62 L108,46"/>
+    <path android:fillColor="#FACC15" android:pathData="M48,46m-3.8,0a3.8,3.8 0,1,1 7.6,0a3.8,3.8 0,1,1 -7.6,0"/>
+    <path android:fillColor="#FACC15" android:pathData="M108,46m-3.8,0a3.8,3.8 0,1,1 7.6,0a3.8,3.8 0,1,1 -7.6,0"/>
+
+    <path android:fillColor="#111827" android:strokeColor="#38BDF8" android:strokeWidth="3.5"
+        android:pathData="M40,62 h76 a9,9 0 0 1 9,9 v46 a9,9 0 0 1 -9,9 h-76 a9,9 0 0 1 -9,-9 v-46 a9,9 0 0 1 9,-9 z"/>
+    <path android:fillColor="#FACC15" android:pathData="M67,79 L97,94 L67,109 Z"/>
+    <path android:fillColor="#EF4444" android:pathData="M111,76m-4.2,0a4.2,4.2 0,1,1 8.4,0a4.2,4.2 0,1,1 -8.4,0"/>
+    <path android:strokeColor="#64748B" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M58,136 L98,136"/>
+
+    <!-- TEXTO: ANDY-TV -->
+    <!-- A -->
+    <path android:fillColor="#F8FAFC" android:pathData="M148,104 L157,68 L165,68 L174,104 L167,104 L165.5,96 L156.5,96 L155,104 Z M158,90 L164,90 L161,76 Z"/>
+    <!-- N -->
+    <path android:fillColor="#F8FAFC" android:pathData="M178,104 L178,68 L184,68 L195,91 L195,68 L201,68 L201,104 L195,104 L184,81 L184,104 Z"/>
+    <!-- D -->
+    <path android:fillColor="#F8FAFC" android:pathData="M207,104 L207,68 L218,68 C227,68 231,74 231,86 C231,98 227,104 218,104 Z M213,97 L217,97 C222,97 224,93 224,86 C224,79 222,75 217,75 L213,75 Z"/>
+    <!-- Y -->
+    <path android:fillColor="#F8FAFC" android:pathData="M242,104 L242,89 L233,68 L240,68 L245,81 L250,68 L257,68 L248,89 L248,104 Z"/>
+    <!-- Guión - -->
+    <path android:fillColor="#38BDF8" android:pathData="M259,84 h10 v6 h-10 z"/>
+    <!-- T -->
+    <path android:fillColor="#FACC15" android:pathData="M272,68 L292,68 L292,75 L285,75 L285,104 L279,104 L279,75 L272,75 Z"/>
+    <!-- V -->
+    <path android:fillColor="#FACC15" android:pathData="M293,68 L299,68 L304,93 L309,68 L315,68 L307,104 L301,104 Z"/>
+
+    <!-- Pill inferior LIVE + DVR -->
+    <path android:fillColor="#1E293B" android:strokeColor="#38BDF8" android:strokeWidth="1.5"
+        android:pathData="M154,118 h146 a9,9 0 0 1 9,9 v8 a9,9 0 0 1 -9,9 h-146 a9,9 0 0 1 -9,-9 v-8 a9,9 0 0 1 9,-9 z"/>
+    <path android:fillColor="#EF4444" android:pathData="M164,131m-4.5,0a4.5,4.5 0,1,1 9,0a4.5,4.5 0,1,1 -9,0"/>
+</vector>
