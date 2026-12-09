@@ -59,16 +59,21 @@ import androidx.media3.ui.PlayerView;
 
 import org.json.JSONObject;
 
+import java.io.ByteArrayInputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.ConnectionPool;
 import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
 
 @OptIn(markerClass = UnstableApi.class)
 public class MainActivity extends AppCompatActivity {
@@ -87,6 +92,24 @@ public class MainActivity extends AppCompatActivity {
     // Singleton ExoPlayer + OkHttp + MediaSession + Timeshift + Probe + Updater
     private DynamicHeaderInterceptor headerInterceptor;
     private OkHttpClient sharedHttpClient;
+    private OkHttpClient cleanHttpClient;
+    private final ConcurrentHashMap<String, byte[]> patchedYtCssCache = new ConcurrentHashMap<>();
+    private static final String YT_CLEAN_TV_CSS = "\n/* ANDY-TV Clean TV Kiosk CSS */\n"
+            + ".ytp-chrome-top,.ytp-gradient-top,.ytp-gradient-bottom,"
+            + ".ytp-pause-overlay,.ytp-pause-overlay-container,.ytp-scroll-min,"
+            + ".ytp-suggestion-set,.ytp-show-cards-title,.ytp-share-button,"
+            + ".ytp-watch-later-button,.ytp-copylink-button,.ytp-watermark,"
+            + ".ytp-youtube-button,.ytp-impression-link,.ytp-ce-element,"
+            + ".ytp-endscreen-content,.ytp-videowall-still,.ytp-cards-teaser,"
+            + ".ytp-cards-button,.ytp-bezel,.ytp-bezel-text-wrapper,"
+            + ".ytp-large-play-button,.ytp-cued-thumbnail-overlay,.ytp-chrome-bottom,"
+            + ".ytp-title,.ytp-title-channel,.ytp-mobile-controls,"
+            + ".player-controls-content,.player-controls-top,.player-controls-middle,"
+            + ".player-controls-bottom,.player-controls-background,.ytm-autonav-bar,"
+            + ".ytp-spinner,.ytp-scrim,.ytp-paid-content-overlay,.ytp-contextmenu{"
+            + "display:none!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;}\n"
+            + "video.html5-main-video{"
+            + "filter:brightness(1.22) contrast(1.06) saturate(1.05)!important;opacity:1!important;}\n";
     private OkHttpDataSource.Factory okHttpDataSourceFactory;
     private HlsMediaSource.Factory hlsMediaSourceFactory;
     private DefaultMediaSourceFactory defaultMediaSourceFactory;
@@ -207,8 +230,8 @@ public class MainActivity extends AppCompatActivity {
                 .addInterceptor(headerInterceptor)
                 .build();
 
-        // Cliente limpio para el proxy local y sondas (sin el interceptor de headers globales)
-        OkHttpClient cleanClient = new OkHttpClient.Builder()
+        // Cliente limpio para el proxy local, sondas y CSS limpio de YouTube (sin interceptor de headers globales)
+        cleanHttpClient = new OkHttpClient.Builder()
                 .connectionPool(new ConnectionPool(10, 5, TimeUnit.MINUTES))
                 .connectTimeout(7, TimeUnit.SECONDS)
                 .readTimeout(10, TimeUnit.SECONDS)
@@ -216,12 +239,12 @@ public class MainActivity extends AppCompatActivity {
                 .followSslRedirects(true)
                 .build();
 
-        timeshiftProxy = new LocalTimeshiftProxy(cleanClient, getCacheDir());
+        timeshiftProxy = new LocalTimeshiftProxy(cleanHttpClient, getCacheDir());
         timeshiftProxy.start();
 
-        probeService = new NativeProbeService(cleanClient);
-        apkUpdater = new ApkUpdater(this, cleanClient);
-        otaManager = new WebOtaManager(this, cleanClient, apkUpdater);
+        probeService = new NativeProbeService(cleanHttpClient);
+        apkUpdater = new ApkUpdater(this, cleanHttpClient);
+        otaManager = new WebOtaManager(this, cleanHttpClient, apkUpdater);
         companionServer = new LocalCompanionServer(payload -> mainHandler.post(() -> {
             if (payload != null) {
                 evalJs("if(window.onCompanionPayload) window.onCompanionPayload(" + payload.toString() + ");");
@@ -412,6 +435,15 @@ public class MainActivity extends AppCompatActivity {
                 if (request != null && request.getUrl() != null) {
                     WebResourceResponse localResp = assetLoader.shouldInterceptRequest(request.getUrl());
                     if (localResp != null) return localResp;
+
+                    // Parchear únicamente la hoja de estilos estática de YouTube (www-player.css)
+                    // para eliminar barra de título, compartir, "Más videos", logo YT, botón pausa y velos oscuros,
+                    // y mejorar el brillo del video sin tocar cookies, HTML ni API (0 riesgo de Error 153).
+                    String u = request.getUrl().toString();
+                    if (u.contains("youtube.com/s/player/") && u.endsWith(".css")) {
+                        WebResourceResponse cssResp = fetchPatchedYouTubeCss(u);
+                        if (cssResp != null) return cssResp;
+                    }
                 }
                 return super.shouldInterceptRequest(view, request);
             }
@@ -431,9 +463,35 @@ public class MainActivity extends AppCompatActivity {
                         return true;
                     }
                 }
-                return false;
+                    return false;
+                }
+            });
+    }
+
+    private WebResourceResponse fetchPatchedYouTubeCss(String url) {
+        try {
+            byte[] cached = patchedYtCssCache.get(url);
+            if (cached == null && cleanHttpClient != null) {
+                Request req = new Request.Builder()
+                        .url(url)
+                        .header("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
+                        .build();
+                try (Response resp = cleanHttpClient.newCall(req).execute()) {
+                    if (!resp.isSuccessful() || resp.body() == null) return null;
+                    String origCss = resp.body().string();
+                    cached = (origCss + YT_CLEAN_TV_CSS).getBytes(StandardCharsets.UTF_8);
+                    patchedYtCssCache.put(url, cached);
+                }
             }
-        });
+            if (cached == null) return null;
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Access-Control-Allow-Origin", "*");
+            headers.put("Cache-Control", "public, max-age=86400");
+            return new WebResourceResponse("text/css", "UTF-8", 200, "OK", headers, new ByteArrayInputStream(cached));
+        } catch (Throwable t) {
+            Log.w(TAG, "No se pudo parchear CSS de YouTube, usando original", t);
+            return null;
+        }
     }
 
     /* =========================================================================

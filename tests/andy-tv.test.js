@@ -175,21 +175,24 @@ test("channels.js y scripts web: exporta window.DEFAULT_CHANNELS sincronizado co
   }
 });
 
-test("AndyPlayer RSS queue: parsea videos de feed YouTube Atom y decodifica entidades", () => {
+test("AndyPlayer RSS queue: parsea videos de feed YouTube Atom, filtra Reels/Shorts y decodifica entidades", () => {
   const playerCode = fs.readFileSync(path.join(__dirname, "..", "web", "js", "player.js"), "utf8");
   const ctx = { window: {}, setTimeout: () => 0, clearTimeout: () => {}, localStorage: { getItem: () => null, setItem: () => {} } };
   ctx.globalThis = ctx;
   vm.runInNewContext(playerCode, ctx);
   const sampleXml = `
     <feed>
-      <entry><yt:videoId>tanMSD59hc8</yt:videoId><title>Top 10 Onboards &amp; Radio | Abu Dhabi GP</title></entry>
-      <entry><yt:videoId>_95aLN4dezE</yt:videoId><title>GP On &#39;Relentless&#39; Verstappen</title></entry>
-      <entry><yt:videoId>tanMSD59hc8</yt:videoId><title>Duplicado</title></entry>
+      <entry><yt:videoId>tanMSD59hc8</yt:videoId><title>Top 10 Onboards &amp; Radio | Abu Dhabi GP</title><link rel="alternate" href="https://www.youtube.com/watch?v=tanMSD59hc8"/></entry>
+      <entry><yt:videoId>oZuhCQAJiVQ</yt:videoId><title>Pit Stop Reel!</title><link rel="alternate" href="https://www.youtube.com/shorts/oZuhCQAJiVQ"/></entry>
+      <entry><yt:videoId>S4MbM0MZ2BU</yt:videoId><title>Golazo #shorts</title><link rel="alternate" href="https://www.youtube.com/watch?v=S4MbM0MZ2BU"/></entry>
+      <entry><yt:videoId>_95aLN4dezE</yt:videoId><title>GP On &#39;Relentless&#39; Verstappen</title><link rel="alternate" href="https://www.youtube.com/watch?v=_95aLN4dezE"/></entry>
+      <entry><yt:videoId>tanMSD59hc8</yt:videoId><title>Duplicado</title><link rel="alternate" href="https://www.youtube.com/watch?v=tanMSD59hc8"/></entry>
     </feed>`;
   const items = ctx.window.AndyPlayer._internals.parseYouTubePlaylistFeed(sampleXml);
   assert.equal(items.length, 2);
   assert.equal(items[0].id, "tanMSD59hc8");
   assert.equal(items[0].title, "Top 10 Onboards & Radio | Abu Dhabi GP");
+  assert.equal(items[1].id, "_95aLN4dezE");
   assert.equal(items[1].title, "GP On 'Relentless' Verstappen");
 });
 

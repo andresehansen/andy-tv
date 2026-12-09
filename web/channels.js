@@ -140,9 +140,9 @@ window.DEFAULT_CHANNELS = [
     "pinSources": true,
     "sources": [
       {
-        "label": "América TV 720p Directo",
+        "label": "América TV Google DAI HD",
         "type": "hls",
-        "url": "https://prepublish.f.qaotic.net/a07/americahls-100056/playlist_720p.m3u8",
+        "url": "https://dai.google.com/linear/hls/event/OY2i_lL4SMyXE5Zaj4ULEg/master.m3u8",
         "useProxy": false,
         "preferNativeAndroid": true,
         "headers": {
@@ -150,9 +150,9 @@ window.DEFAULT_CHANNELS = [
         }
       },
       {
-        "label": "América TV Google DAI HD",
+        "label": "América TV 720p Directo",
         "type": "hls",
-        "url": "https://dai.google.com/linear/hls/event/OY2i_lL4SMyXE5Zaj4ULEg/master.m3u8",
+        "url": "https://prepublish.f.qaotic.net/a07/americahls-100056/playlist_720p.m3u8",
         "useProxy": false,
         "preferNativeAndroid": true,
         "headers": {

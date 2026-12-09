@@ -46,8 +46,8 @@
 
   // Cola RSS de videos individuales para canales youtube-playlist:
   // Reproducir video por video con loadVideoById (NO loadPlaylist) elimina los carteles ⏮ ❚❚ ⏭
-  // de YouTube y hace el zapping instantáneo (0 ms) con título actual + siguiente en el OSD.
-  const YT_PL_CACHE_KEY = "andytv_yt_pl_cache_v1";
+  // de YouTube, filtra Reels/Shorts verticales y hace el zapping instantáneo (0 ms).
+  const YT_PL_CACHE_KEY = "andytv_yt_pl_cache_v2";
   const YT_PL_TTL_MS = 30 * 60 * 1000;
   let ytPlaylistCache = {};
   let ytPlaylistCursor = {};
@@ -130,18 +130,27 @@
   }
 
   function parseYouTubePlaylistFeed(xmlText) {
-    const items = [];
+    const normalItems = [];
+    const allItems = [];
     const seen = new Set();
-    const re = /<entry\b[\s\S]*?<yt:videoId>([a-zA-Z0-9_-]{11})<\/yt:videoId>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<\/entry>/g;
-    let m;
-    while ((m = re.exec(String(xmlText || ""))) !== null) {
-      const id = m[1];
-      if (!seen.has(id)) {
-        seen.add(id);
-        items.push({ id, title: decodeXmlEntities(m[2]) || "Video en emisión" });
-      }
+    const entryRe = /<entry\b[\s\S]*?<\/entry>/g;
+    let em;
+    while ((em = entryRe.exec(String(xmlText || ""))) !== null) {
+      const block = em[0];
+      const idM = block.match(/<yt:videoId>([a-zA-Z0-9_-]{11})<\/yt:videoId>/);
+      if (!idM) continue;
+      const id = idM[1];
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const titleM = block.match(/<title>([\s\S]*?)<\/title>/);
+      const title = decodeXmlEntities(titleM ? titleM[1] : "") || "Video en emisión";
+      const isShort = /\/shorts\//i.test(block) || /#shorts?\b/i.test(title);
+      const item = { id, title, isShort };
+      allItems.push(item);
+      if (!isShort) normalItems.push(item);
     }
-    return items;
+    // Priorizar siempre videos horizontales 16:9 (sin Reels/Shorts); solo usar fallback si el canal no tuviera ninguno
+    return normalItems.length > 0 ? normalItems : allItems;
   }
 
   function loadPlaylistCacheFromStorage() {
