@@ -192,3 +192,24 @@ test("AndyPlayer RSS queue: parsea videos de feed YouTube Atom y decodifica enti
   assert.equal(items[0].title, "Top 10 Onboards & Radio | Abu Dhabi GP");
   assert.equal(items[1].title, "GP On 'Relentless' Verstappen");
 });
+
+test("Timeshift seekToLive: invoca onYouTubeSeekToLive en vivos y protege canales simulados", () => {
+  let liveCalled = 0;
+  ts.init({
+    getEngine: () => "youtube",
+    isSimulatedStream: () => false,
+    onYouTubeSeekToLive: () => { liveCalled++; },
+    onRevealBar: () => {}
+  });
+  ts.seekToLive();
+  assert.equal(liveCalled, 1);
+
+  ts.init({
+    getEngine: () => "youtube",
+    isSimulatedStream: () => true,
+    onYouTubeSeekToLive: () => { liveCalled++; },
+    onRevealBar: () => {}
+  });
+  ts.seekToLive();
+  assert.equal(liveCalled, 1); // No debe saltar al final en canales simulados VOD
+});

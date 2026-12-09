@@ -38,6 +38,8 @@
     getEngine: () => "none",
     getYtPlayer: () => null,
     getVideoEl: () => null,
+    isSimulatedStream: () => false,
+    onYouTubeSeekToLive: null,
     onUiUpdate: () => {},
     onRevealBar: () => {}
   };
@@ -280,12 +282,22 @@
       return;
     }
     if (engine === "youtube") {
+      if (adapters.isSimulatedStream && adapters.isSimulatedStream()) {
+        showLimitNotice("Canal de videos continuos · Usá 🟡 Sig. Video para pasar al siguiente");
+        return;
+      }
+      if (typeof adapters.onYouTubeSeekToLive === "function") {
+        adapters.onYouTubeSeekToLive();
+        setTimeout(pollState, 350);
+        setTimeout(pollState, 1200);
+        return;
+      }
       const yt = adapters.getYtPlayer();
-      if (yt && typeof yt.getDuration === "function") {
-        const dur = Number(yt.getDuration()) || 0;
-        if (dur > 0) yt.seekTo(dur, true);
+      if (yt && typeof yt.seekTo === "function") {
+        const dur = Number(yt.getDuration && yt.getDuration()) || 0;
+        yt.seekTo(Math.max(dur + 86400, 9999999), true);
         if (typeof yt.playVideo === "function") yt.playVideo();
-        setTimeout(pollState, 250);
+        setTimeout(pollState, 350);
       }
       return;
     }

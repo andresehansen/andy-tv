@@ -42,6 +42,7 @@
   let ytFallbackActive = false;
   let ytPlayingFallbackTimer = null;
   let ytRevealTimer = null;
+  let ytNeedsLiveSnap = false;
 
   // Cola RSS de videos individuales para canales youtube-playlist:
   // Reproducir video por video con loadVideoById (NO loadPlaylist) elimina los carteles ⏮ ❚❚ ⏭
@@ -253,6 +254,7 @@
     }
     clearTimeout(ytPlayingFallbackTimer);
     ytCurrentVideoId = videoId;
+    ytNeedsLiveSnap = !keepPlaylistQueue;
     if (!keepPlaylistQueue) {
       ytCurrentPlaylistId = null;
       ytQueueActive = null;
@@ -315,6 +317,18 @@
             if (ev.data === 1) {
               clearTimeout(ytPlayingFallbackTimer);
               ytQueueConsecutiveErrors = 0;
+              // En vivos de YouTube (DVR largo como El Nueve/C5N), saltar automáticamente al borde EN VIVO
+              // si YouTube reanudó una posición vieja guardada o tras suspender la TV.
+              if (ytNeedsLiveSnap && !ytQueueActive && !ytCurrentPlaylistId) {
+                ytNeedsLiveSnap = false;
+                try {
+                  const dur = Number(ev.target.getDuration && ev.target.getDuration()) || 0;
+                  const cur = Number(ev.target.getCurrentTime && ev.target.getCurrentTime()) || 0;
+                  if (dur > 60 && (dur - cur) > 25) {
+                    ev.target.seekTo(Math.max(dur + 86400, 9999999), true);
+                  }
+                } catch (e) {}
+              }
               revealYtHost();
               hooks.onPlaying({ engine: "youtube" });
               if (ytQueueActive && ytQueueActive.items && ytQueueActive.items[ytQueueActive.index]) {
@@ -799,8 +813,8 @@
       const detected = isLive && canon ? canon[1] : null;
       if (detected && detected !== source.ytVideoId) {
         source.ytVideoId = detected;
-        const alreadyPlaying = !mustResolveNow && ytPlayer && ytPlayerReady && ytPlayer.getPlayerState && ytPlayer.getPlayerState() === 1;
-        if (currentIndex === targetIdx && activeEngine === "youtube" && !alreadyPlaying) {
+        // Siempre cambiar al videoId EN VIVO actual (el anterior puede haber quedado como grabación VOD terminada)
+        if (currentIndex === targetIdx && activeEngine === "youtube") {
           mountOrLoadYouTube(detected);
         }
       } else if (mustResolveNow) {
@@ -809,6 +823,39 @@
     } catch (e) {
       if (mustResolveNow) handlePlaybackFailure("YT_RESOLVE_ERR", e.message);
     }
+  }
+
+  function snapYouTubeToLiveEdge() {
+    if (activeEngine !== "youtube" || ytQueueActive || ytCurrentPlaylistId) return false;
+    const ch = channels[currentIndex];
+    const src = getCurrentSource(ch);
+    if (ytPlayer && ytPlayerReady && typeof ytPlayer.seekTo === "function") {
+      try {
+        const dur = Number(ytPlayer.getDuration && ytPlayer.getDuration()) || 0;
+        const target = Math.max(dur + 86400, 9999999);
+        ytPlayer.seekTo(target, true);
+        if (typeof ytPlayer.playVideo === "function") ytPlayer.playVideo();
+      } catch (e) {}
+      // Verificar en 950ms si YouTube siguió atrasado (ocurre tras varias horas de TV suspendida) -> recargar limpio
+      const expectedIdx = currentIndex;
+      const expectedVid = src && src.ytVideoId;
+      setTimeout(() => {
+        if (currentIndex !== expectedIdx || activeEngine !== "youtube" || !ytPlayer || !ytPlayerReady) return;
+        try {
+          const d2 = Number(ytPlayer.getDuration && ytPlayer.getDuration()) || 0;
+          const c2 = Number(ytPlayer.getCurrentTime && ytPlayer.getCurrentTime()) || 0;
+          if (d2 > 60 && (d2 - c2) > 40 && expectedVid) {
+            ytCurrentVideoId = null;
+            mountOrLoadYouTube(expectedVid, false);
+          }
+        } catch (e) {}
+      }, 950);
+    }
+    // También comprobar en segundo plano si el canal rotó a una nueva transmisión en vivo
+    if (ch && src && src.type === "youtube-live" && (src.ytLivePageUrl || src.altLivePageUrl)) {
+      autoHealYouTubeInBackground(ch, src, currentIndex, false);
+    }
+    return true;
   }
 
   function handlePlaybackFailure(code) {
@@ -960,6 +1007,8 @@
         getEngine: () => activeEngine,
         getYtPlayer: () => ytPlayer,
         getVideoEl: () => getVideoEl(),
+        isSimulatedStream: () => !!(ytQueueActive || ytCurrentPlaylistId),
+        onYouTubeSeekToLive: () => snapYouTubeToLiveEdge(),
         onRevealBar: () => { if (root.AndyUI) root.AndyUI.revealOverlay(true, true); }
       });
     }
@@ -983,6 +1032,7 @@
     getLoudnessGain: () => currentLoudnessMb,
     getMaxVideoHeight: () => currentMaxHeight,
     getStreamInfo: () => lastStreamInfo,
+    snapYouTubeToLiveEdge,
     _internals: { parseYouTubePlaylistFeed, decodeXmlEntities },
     CLOUDFLARE_PROXY_URL
   };

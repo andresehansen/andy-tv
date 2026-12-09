@@ -868,6 +868,24 @@
     }
     const wrapper = document.getElementById("video-wrapper");
     if (wrapper) wrapper.addEventListener("click", () => { if (isOverlayVisible()) hideOverlay(); else revealOverlay(false); });
+
+    // Si la TV vuelve de reposo/standby tras >45s con un canal en vivo abierto, volver automáticamente a EN VIVO
+    let hiddenAt = 0;
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        return;
+      }
+      const awayMs = hiddenAt ? (Date.now() - hiddenAt) : 0;
+      hiddenAt = 0;
+      const vp = document.getElementById("view-player");
+      if (vp && vp.style.display === "flex" && awayMs > 45000 && root.AndyTimeshift) {
+        const curSrc = root.AndyPlayer && root.AndyPlayer.getCurrentSource ? root.AndyPlayer.getCurrentSource() : null;
+        if (curSrc && curSrc.type !== "youtube-playlist") {
+          setTimeout(() => root.AndyTimeshift.seekToLive(), 350);
+        }
+      }
+    });
   }
 
   async function bootApp() {
