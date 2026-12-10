@@ -258,25 +258,25 @@ public class MainActivity extends AppCompatActivity {
         defaultMediaSourceFactory = new DefaultMediaSourceFactory(this)
                 .setDataSourceFactory(okHttpDataSourceFactory);
 
-        // ABR con arranque ágil y subida rápida a 1080p
+        // ABR estable (evita saltos constantes 720p<->1080p que causan microcortes en Telefe/HLS)
         AdaptiveTrackSelection.Factory adaptiveFactory = new AdaptiveTrackSelection.Factory(
-                1500,  // minDurationForQualityIncreaseMs
-                8000,  // maxDurationForQualityDecreaseMs
-                10000, // minDurationToRetainAfterDiscardMs
-                0.72f  // bandwidthFraction
+                6_000,  // minDurationForQualityIncreaseMs
+                18_000, // maxDurationForQualityDecreaseMs
+                15_000, // minDurationToRetainAfterDiscardMs
+                0.68f   // bandwidthFraction (margen seguro para Wi-Fi TV)
         );
         trackSelector = new DefaultTrackSelector(this, adaptiveFactory);
         trackSelector.setParameters(trackSelector.buildUponParameters()
                 .setExceedRendererCapabilitiesIfNecessary(false)
                 .build());
 
-        // Buffer afinado para zapping < 800ms + 3 min de Back-Buffer instantáneo en RAM
+        // Buffer anti-microcortes: colchón amplio en vivo + 3 min de Back-Buffer instantáneo en RAM
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
                 .setBufferDurationsMs(
-                        10_000, // minBufferMs
-                        35_000, // maxBufferMs
-                        600,    // bufferForPlaybackMs (primer frame rapidísimo)
-                        1_500   // bufferForPlaybackAfterRebufferMs
+                        18_000, // minBufferMs (colchón firme ante picos de CDN/Wi-Fi)
+                        45_000, // maxBufferMs
+                        1_500,  // bufferForPlaybackMs (arranque ágil sin quedarse seco)
+                        3_500   // bufferForPlaybackAfterRebufferMs (evita microcortes repetidos)
                 )
                 .setBackBuffer(180_000, true) // 3 minutos en RAM para retroceso instantáneo
                 .build();
@@ -541,7 +541,7 @@ public class MainActivity extends AppCompatActivity {
                     currentPlayingViaProxy = false;
                 }
 
-                MediaItem mediaItem = MediaItem.fromUri(Uri.parse(playbackUrl));
+                MediaItem mediaItem = buildLiveMediaItem(playbackUrl);
                 MediaSource mediaSource = isLikelyHls(playbackUrl)
                         ? hlsMediaSourceFactory.createMediaSource(mediaItem)
                         : defaultMediaSourceFactory.createMediaSource(mediaItem);
@@ -559,6 +559,21 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    private MediaItem buildLiveMediaItem(String url) {
+        return new MediaItem.Builder()
+                .setUri(Uri.parse(url))
+                .setLiveConfiguration(
+                        new MediaItem.LiveConfiguration.Builder()
+                                .setTargetOffsetMs(5_000)
+                                .setMinOffsetMs(2_500)
+                                .setMaxOffsetMs(12_000)
+                                .setMinPlaybackSpeed(0.97f)
+                                .setMaxPlaybackSpeed(1.03f)
+                                .build()
+                )
+                .build();
+    }
+
     private void playDirectWithoutProxy() {
         runOnUiThread(() -> {
             try {
@@ -568,7 +583,7 @@ public class MainActivity extends AppCompatActivity {
                 firstFrameRendered = false;
                 headerInterceptor.setHeaders(currentHeadersMap);
 
-                MediaItem mediaItem = MediaItem.fromUri(Uri.parse(currentUpstreamUrl));
+                MediaItem mediaItem = buildLiveMediaItem(currentUpstreamUrl);
                 MediaSource mediaSource = isLikelyHls(currentUpstreamUrl)
                         ? hlsMediaSourceFactory.createMediaSource(mediaItem)
                         : defaultMediaSourceFactory.createMediaSource(mediaItem);

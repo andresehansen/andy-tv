@@ -465,18 +465,19 @@ public class LocalTimeshiftProxy {
             }
 
             File tmpFile = new File(session.dir, "seg_" + Math.abs(seg.key.hashCode()) + "_" + seg.sequence + ".bin");
-            byte[] buf = new byte[16384];
+            byte[] buf = new byte[32768];
             long written = 0;
 
             sendHeaders(out, 200, "OK", ct, contentLen);
             try (InputStream in = body.byteStream();
-                 FileOutputStream fos = new FileOutputStream(tmpFile)) {
+                 BufferedOutputStream fos = new BufferedOutputStream(new FileOutputStream(tmpFile), 65536)) {
                 int n;
                 while ((n = in.read(buf)) != -1) {
                     out.write(buf, 0, n);
                     fos.write(buf, 0, n);
                     written += n;
                 }
+                fos.flush();
                 out.flush();
             } catch (IOException ioEx) {
                 //noinspection ResultOfMethodCallIgnored
