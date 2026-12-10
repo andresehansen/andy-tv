@@ -732,15 +732,20 @@
       }
     });
 
+    const epgUrls = () => [
+      `https://andresehansen.github.io/andy-tv/epg.json?t=${Date.now()}`,
+      "epg.json"
+    ];
+
     root.onOtaUpdateResult = async function (res) {
       if (!res) return;
       if (res.status === "web_updated" || res.status === "apk_updating") {
         showToast({ number: "OTA", name: res.message || "Actualizando ANDY-TV..." });
         return;
       }
-      // Refrescar Gist externo, EPG y salud de señales
+      // Refrescar Gist externo, EPG real desde la nube y salud de señales
       const gistCount = await refreshGistChannels(true);
-      if (root.AndyEpg) await root.AndyEpg.loadExternalEpg(["epg.json"]);
+      if (root.AndyEpg) await root.AndyEpg.loadExternalEpg(epgUrls());
       if (root.AndySourceHealth) await root.AndySourceHealth.scan();
       refreshVisibleEpg();
       updateCardHealthDots();
@@ -752,13 +757,13 @@
     };
 
     on("btn-sync-cloud", async () => {
-      showToast({ number: "↻", name: "Buscando actualizaciones OTA y Gist..." });
+      showToast({ number: "↻", name: "Buscando actualizaciones OTA, EPG y Gist..." });
       if (root.AndroidBridge && typeof root.AndroidBridge.checkOtaUpdate === "function") {
         root.AndroidBridge.checkOtaUpdate(true);
         return;
       }
       await refreshGistChannels(false);
-      if (root.AndyEpg) await root.AndyEpg.loadExternalEpg(["epg.json"]);
+      if (root.AndyEpg) await root.AndyEpg.loadExternalEpg(epgUrls());
       if (root.AndySourceHealth) await root.AndySourceHealth.scan();
       refreshVisibleEpg();
       updateCardHealthDots();
@@ -962,7 +967,12 @@
       || document.querySelector(".header-action-btn");
     if (focusCard) focusCard.focus();
 
-    if (root.AndyEpg) root.AndyEpg.loadExternalEpg(["epg.json"]).then(ok => { if (ok) refreshVisibleEpg(); });
+    if (root.AndyEpg) {
+      root.AndyEpg.loadExternalEpg([
+        `https://andresehansen.github.io/andy-tv/epg.json?t=${Date.now()}`,
+        "epg.json"
+      ]).then(ok => { if (ok) refreshVisibleEpg(); });
+    }
     refreshGistChannels(true);
     const savedM3u = localStorage.getItem(M3U_KEY);
     if (savedM3u) loadCustomM3u(savedM3u, true);

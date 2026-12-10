@@ -42,7 +42,9 @@
   let ytFallbackActive = false;
   let ytPlayingFallbackTimer = null;
   let ytRevealTimer = null;
+  let ytAutoPlayTimer = null;
   let ytNeedsLiveSnap = false;
+  let ytTuningGraceUntil = 0;
 
   // Cola RSS de videos individuales para canales youtube-playlist:
   // Reproducir video por video con loadVideoById (NO loadPlaylist) elimina los carteles ⏮ ❚❚ ⏭
@@ -262,8 +264,10 @@
       return;
     }
     clearTimeout(ytPlayingFallbackTimer);
+    clearTimeout(ytAutoPlayTimer);
     ytCurrentVideoId = videoId;
     ytNeedsLiveSnap = !keepPlaylistQueue;
+    ytTuningGraceUntil = Date.now() + 2600;
     if (!keepPlaylistQueue) {
       ytCurrentPlaylistId = null;
       ytQueueActive = null;
@@ -279,6 +283,14 @@
       try {
         // loadVideoById reproduce un video individual limpio (SIN carteles ⏮ ❚❚ ⏭ de playlist)
         ytPlayer.loadVideoById({ videoId });
+        // Watchdog anti-pausa en zapping: si YouTube queda en CUED (5) o PAUSED (2) tras cambiar de canal, reanudar
+        ytAutoPlayTimer = setTimeout(() => {
+          if (activeEngine !== "youtube" || !ytPlayer || !ytPlayerReady) return;
+          try {
+            const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+            if (st === -1 || st === 2 || st === 5) ytPlayer.playVideo();
+          } catch (e) {}
+        }, 650);
         ytPlayingFallbackTimer = setTimeout(() => { revealYtHost(); hooks.onPlaying({ engine: "youtube" }); }, 1400);
         return;
       } catch (e) {
@@ -353,6 +365,9 @@
             } else if (ev.data === 0 && ytQueueActive) {
               // Fin de video en cola simulada -> avanzar automáticamente al siguiente sin UI de playlist
               advancePlaylistQueue(false);
+            } else if (ev.data === 5 && Date.now() < ytTuningGraceUntil) {
+              // Video quedó en CUED al zappear -> arrancar reproducción automáticamente
+              try { ev.target.playVideo(); } catch (e) {}
             } else if ((ev.data === -1 || ev.data === 5) && (ytQueueActive || ytCurrentPlaylistId)) {
               maskYtHostBriefly();
             }
@@ -504,6 +519,7 @@
   function pauseYouTubeIfActive() {
     clearTimeout(ytPlayingFallbackTimer);
     clearTimeout(ytRevealTimer);
+    clearTimeout(ytAutoPlayTimer);
     const host = getYtHostEl();
     ytCurrentVideoId = null;
     ytCurrentPlaylistId = null;

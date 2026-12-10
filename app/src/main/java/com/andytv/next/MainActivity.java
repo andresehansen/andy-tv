@@ -130,6 +130,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean currentPlayingViaProxy = false;
     private boolean firstFrameRendered = false;
     private boolean hitMinSeekLimit = false;
+    private volatile boolean userPausedExo = false;
     private long lastBackPressTime = 0;
 
     // Snapshots thread-safe para llamadas síncronas desde WebView JS thread
@@ -285,11 +286,13 @@ public class MainActivity extends AppCompatActivity {
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build();
 
+        // handleAudioFocus = false: evita que Chromium WebView (YouTube) y ExoPlayer compitan por
+        // AudioFocus dentro de la misma app y auto-pausen el canal al zappear de YouTube -> HLS.
         exoPlayer = new ExoPlayer.Builder(this)
                 .setTrackSelector(trackSelector)
                 .setMediaSourceFactory(defaultMediaSourceFactory)
                 .setLoadControl(loadControl)
-                .setAudioAttributes(audioAttributes, true)
+                .setAudioAttributes(audioAttributes, false)
                 .setHandleAudioBecomingNoisy(true)
                 .build();
 
@@ -307,6 +310,10 @@ public class MainActivity extends AppCompatActivity {
             public void onPlaybackStateChanged(int playbackState) {
                 if (playbackState == Player.STATE_READY) {
                     mainHandler.removeCallbacks(bufferingWatchdog);
+                    if (!userPausedExo && exoPlayer != null && exoPlayerView != null
+                            && exoPlayerView.getVisibility() == View.VISIBLE && !exoPlayer.getPlayWhenReady()) {
+                        exoPlayer.setPlayWhenReady(true);
+                    }
                     attachLoudnessEnhancerIfNeeded();
                     refreshCachedSnapshots();
                     if (!firstFrameRendered) {
@@ -507,6 +514,7 @@ public class MainActivity extends AppCompatActivity {
                 mainHandler.removeCallbacks(bufferingWatchdog);
                 firstFrameRendered = false;
                 hitMinSeekLimit = false;
+                userPausedExo = false;
 
                 Map<String, String> headersMap = parseHeadersJson(headersJson);
                 currentUpstreamUrl = url;
@@ -656,6 +664,7 @@ public class MainActivity extends AppCompatActivity {
         runOnUiThread(() -> {
             if (exoPlayer == null) return;
             hitMinSeekLimit = false;
+            userPausedExo = false;
             exoPlayer.seekToDefaultPosition();
             exoPlayer.setPlayWhenReady(true);
             refreshCachedSnapshots();
@@ -667,6 +676,7 @@ public class MainActivity extends AppCompatActivity {
         runOnUiThread(() -> {
             if (exoPlayer == null) return;
             boolean nextPlay = !exoPlayer.getPlayWhenReady();
+            userPausedExo = !nextPlay;
             exoPlayer.setPlayWhenReady(nextPlay);
             refreshCachedSnapshots();
             evalJs("if(window.onNativePlaybackState) window.onNativePlaybackState(" + cachedPlaybackStateJson + ");");
@@ -676,6 +686,7 @@ public class MainActivity extends AppCompatActivity {
     public void setPaused(boolean paused) {
         runOnUiThread(() -> {
             if (exoPlayer == null) return;
+            userPausedExo = paused;
             exoPlayer.setPlayWhenReady(!paused);
             refreshCachedSnapshots();
             evalJs("if(window.onNativePlaybackState) window.onNativePlaybackState(" + cachedPlaybackStateJson + ");");

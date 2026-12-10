@@ -203,7 +203,39 @@
       ["00:00", "12:00", "Top Pop Hits & Tendencias 2026"],
       ["12:00", "18:00", "Éxitos Latinos, Pop y Reggaeton En Vivo"],
       ["18:00", "24:00", "Hits Virales 24/7 Non-Stop"]
-    ]
+    ],
+    discoverylat: [
+      ["00:00", "12:00", "Discovery: Maratón Ciencia y Aventura"],
+      ["12:00", "24:00", "Discovery Latinoamérica 24/7"]
+    ],
+    historyla: [
+      ["00:00", "12:00", "History: Archivos Secretos y Civilizaciones"],
+      ["12:00", "24:00", "History Latinoamérica: Grandes Misterios"]
+    ],
+    natgeola: [
+      ["00:00", "12:00", "National Geographic: Exploración y Ciencia"],
+      ["12:00", "24:00", "National Geographic Latinoamérica"]
+    ],
+    cartoonla: [
+      ["00:00", "12:00", "Cartoon Network: Maratón Mañana"],
+      ["12:00", "24:00", "Cartoon Network LA 24/7"]
+    ],
+    formula1_tv: [["00:00", "24:00", "Fórmula 1 Oficial: Resúmenes GP, Onboards y Clásicos"]],
+    lpf: [["00:00", "24:00", "Liga Profesional Argentina: Resúmenes y Goles"]],
+    libertadores: [["00:00", "24:00", "CONMEBOL Libertadores: Compactos y Finales"]],
+    sudamericana: [["00:00", "24:00", "CONMEBOL Sudamericana: Resúmenes y Jugadas"]],
+    copaargentina: [["00:00", "24:00", "Copa Argentina AXION: Partidos y Penales"]],
+    afaseleccion: [["00:00", "24:00", "AFA Selección: Compactos y Entrenamientos"]],
+    copaamerica: [["00:00", "24:00", "CONMEBOL Copa América: Goles e Históricos"]],
+    conmebol: [["00:00", "24:00", "CONMEBOL: Eliminatorias y Juveniles"]],
+    uefa: [["00:00", "24:00", "UEFA TV: Champions, Europa League y Euro"]],
+    laliga: [["00:00", "24:00", "LALIGA: Resúmenes Oficiales de España"]],
+    premierleague: [["00:00", "24:00", "Premier League: Resúmenes, Goles y Clásicos"]],
+    seriea: [["00:00", "24:00", "Serie A: Resúmenes del Fútbol Italiano"]],
+    bundesliga: [["00:00", "24:00", "Bundesliga: Resúmenes y Especiales"]],
+    ligue1: [["00:00", "24:00", "Ligue 1 McDonald's: Resúmenes Oficiales"]],
+    telemundodeportes: [["00:00", "24:00", "Telemundo Deportes: Premier, FIFA y Resúmenes"]],
+    espnfans: [["00:00", "24:00", "ESPN Fans: Fútbol, Debate y Resúmenes"]]
   };
 
   // Fin de semana diferenciado para canales principales
@@ -234,7 +266,15 @@
     ]
   };
 
+  const EPG_CACHE_KEY = "andytv_xmltv_cache_v1";
   let xmltvData = null; // { generatedAt, channels: { [id]: [{ startMs, endMs, title, desc }] } }
+  try {
+    const cached = root.localStorage && root.localStorage.getItem(EPG_CACHE_KEY);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (parsed && parsed.channels) xmltvData = parsed;
+    }
+  } catch (e) {}
 
   function hhmmToMinutes(str) {
     if (!str) return 0;
@@ -271,6 +311,7 @@
         const json = await res.json();
         if (json && json.channels && Object.keys(json.channels).length > 0) {
           xmltvData = json;
+          try { if (root.localStorage) root.localStorage.setItem(EPG_CACHE_KEY, JSON.stringify(json)); } catch (e) {}
           return true;
         }
       } catch (e) {
