@@ -240,8 +240,8 @@ public class MainActivity extends AppCompatActivity {
                 .followSslRedirects(true)
                 .build();
 
-        timeshiftProxy = new LocalTimeshiftProxy(cleanHttpClient, getCacheDir());
-        timeshiftProxy.start();
+        // Sin proxy DVR en disco para HLS (Telefe/América/A24 usan Google DAI con segmentos de 10-13s y discontinuidades)
+        timeshiftProxy = null;
 
         probeService = new NativeProbeService(cleanHttpClient);
         apkUpdater = new ApkUpdater(this, cleanHttpClient);
@@ -270,7 +270,7 @@ public class MainActivity extends AppCompatActivity {
                 .setExceedRendererCapabilitiesIfNecessary(false)
                 .build());
 
-        // Buffer anti-microcortes: colchón amplio en vivo + 3 min de Back-Buffer instantáneo en RAM
+        // Buffer estable para HLS directo (sin back-buffer en disco ni conflictos con Google DAI)
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
                 .setBufferDurationsMs(
                         18_000, // minBufferMs (colchón firme ante picos de CDN/Wi-Fi)
@@ -278,7 +278,6 @@ public class MainActivity extends AppCompatActivity {
                         1_500,  // bufferForPlaybackMs (arranque ágil sin quedarse seco)
                         3_500   // bufferForPlaybackAfterRebufferMs (evita microcortes repetidos)
                 )
-                .setBackBuffer(180_000, true) // 3 minutos en RAM para retroceso instantáneo
                 .build();
 
         AudioAttributes audioAttributes = new AudioAttributes.Builder()
@@ -531,18 +530,10 @@ public class MainActivity extends AppCompatActivity {
                 }
                 exoPlayerView.setVisibility(View.VISIBLE);
 
-                String playbackUrl = url;
-                boolean canProxy = enableTimeshift && isLikelyHls(url) && timeshiftProxy != null;
-                if (canProxy) {
-                    playbackUrl = timeshiftProxy.startSession(url, headersMap);
-                    currentPlayingViaProxy = playbackUrl.startsWith("http://127.0.0.1:");
-                } else {
-                    if (timeshiftProxy != null) timeshiftProxy.clearActiveSession();
-                    currentPlayingViaProxy = false;
-                }
-
-                MediaItem mediaItem = buildLiveMediaItem(playbackUrl);
-                MediaSource mediaSource = isLikelyHls(playbackUrl)
+                // Reproducción HLS directa (sin proxy local ni targetOffset fijo que choque con segmentos de 10-13s)
+                currentPlayingViaProxy = false;
+                MediaItem mediaItem = MediaItem.fromUri(Uri.parse(url));
+                MediaSource mediaSource = isLikelyHls(url)
                         ? hlsMediaSourceFactory.createMediaSource(mediaItem)
                         : defaultMediaSourceFactory.createMediaSource(mediaItem);
 
@@ -559,31 +550,15 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    private MediaItem buildLiveMediaItem(String url) {
-        return new MediaItem.Builder()
-                .setUri(Uri.parse(url))
-                .setLiveConfiguration(
-                        new MediaItem.LiveConfiguration.Builder()
-                                .setTargetOffsetMs(5_000)
-                                .setMinOffsetMs(2_500)
-                                .setMaxOffsetMs(12_000)
-                                .setMinPlaybackSpeed(0.97f)
-                                .setMaxPlaybackSpeed(1.03f)
-                                .build()
-                )
-                .build();
-    }
-
     private void playDirectWithoutProxy() {
         runOnUiThread(() -> {
             try {
                 if (exoPlayer == null || currentUpstreamUrl == null) return;
-                if (timeshiftProxy != null) timeshiftProxy.clearActiveSession();
                 currentPlayingViaProxy = false;
                 firstFrameRendered = false;
                 headerInterceptor.setHeaders(currentHeadersMap);
 
-                MediaItem mediaItem = buildLiveMediaItem(currentUpstreamUrl);
+                MediaItem mediaItem = MediaItem.fromUri(Uri.parse(currentUpstreamUrl));
                 MediaSource mediaSource = isLikelyHls(currentUpstreamUrl)
                         ? hlsMediaSourceFactory.createMediaSource(mediaItem)
                         : defaultMediaSourceFactory.createMediaSource(mediaItem);

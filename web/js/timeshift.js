@@ -216,14 +216,8 @@
       return;
     }
 
-    if (engine === "exoplayer" && root.AndroidBridge && typeof root.AndroidBridge.seekByMs === "function") {
-      if (deltaSec < 0 && (!state.isSeekable || state.positionSec <= 2)) showLimitNotice();
-      else hideLimitNotice();
-      root.AndroidBridge.seekByMs(Math.round(deltaSec * 1000));
-      setTimeout(() => {
-        pollState();
-        if (deltaSec < 0 && state.atMinLimit) showLimitNotice();
-      }, 220);
+    if (engine === "exoplayer") {
+      showLimitNotice("Retroceso en vivo disponible solo en canales de YouTube (esta señal HLS reproduce en directo para máxima fluidez)");
       return;
     }
 
@@ -386,8 +380,9 @@
     const targetSec = Math.max(0, state.durationSec - clampedOffset);
 
     adapters.onRevealBar();
-    if (engine === "exoplayer" && root.AndroidBridge && typeof root.AndroidBridge.seekToMs === "function") {
-      root.AndroidBridge.seekToMs(Math.round(targetSec * 1000));
+    if (engine === "exoplayer") {
+      showLimitNotice("Retroceso en vivo disponible solo en canales de YouTube (esta señal HLS reproduce en directo para máxima fluidez)");
+      return;
     } else if (engine === "youtube") {
       const yt = adapters.getYtPlayer();
       if (yt && typeof yt.seekTo === "function") yt.seekTo(targetSec, true);
@@ -449,6 +444,7 @@
 
     if (windowEl) {
       if (state.engine === "embed") windowEl.textContent = "Sin retroceso";
+      else if (state.engine === "exoplayer") windowEl.textContent = "Señal directa HD (sin buffer DVR)";
       else if (state.dvrWindowSec >= 15) windowEl.textContent = `DVR: ${formatWindowHuman(state.dvrWindowSec)}`;
       else windowEl.textContent = "DVR cargando...";
     }
