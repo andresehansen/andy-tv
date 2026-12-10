@@ -33,6 +33,7 @@
   let pollTimer = null;
   let jumpBadgeTimer = null;
   let limitNoticeTimer = null;
+  let overlayVisible = false;
 
   let adapters = {
     getEngine: () => "none",
@@ -476,10 +477,21 @@
     adapters.onUiUpdate(state);
   }
 
+  function setOverlayVisible(visible) {
+    overlayVisible = !!visible;
+    if (overlayVisible) pollState();
+  }
+
   function startPolling() {
     stopPolling();
-    pollTimer = setInterval(pollState, 650);
-    pollState();
+    pollTimer = setInterval(() => {
+      // Ahorro de CPU/GPU: no consultar ni repintar el OSD cuando la barra está oculta
+      // ni en canales HLS directos (ExoPlayer empuja cambios de pausa/vivo de forma nativa)
+      if (!overlayVisible) return;
+      if (adapters.getEngine && adapters.getEngine() === "exoplayer") return;
+      pollState();
+    }, 900);
+    if (overlayVisible) pollState();
   }
 
   function stopPolling() {
@@ -493,7 +505,7 @@
   root.onNativePlaybackState = (data) => applyNativeState(data);
 
   root.AndyTimeshift = {
-    init, startPolling, stopPolling, pollState,
+    init, startPolling, stopPolling, pollState, setOverlayVisible,
     seekBySeconds, seekToPercent, seekToLive, togglePlayPause,
     stepInDirection, resetBurst, handleHoldStep, startButtonHold, stopButtonHold, showLimitNotice,
     getState: () => ({ ...state }),

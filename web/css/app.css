@@ -114,6 +114,9 @@ header.app-header {
   outline: none;
   overflow: hidden;
   gap: 8px;
+  contain: layout style paint;
+  content-visibility: auto;
+  contain-intrinsic-size: 168px;
   transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
 }
 .card-accent-bar { position: absolute; top: 0; left: 0; right: 0; height: 4px; background: var(--ch-accent, #38bdf8); opacity: 0.9; }
@@ -198,7 +201,7 @@ video#tv-video { object-fit: contain; }
 .channel-menu-label { font-size: 0.76rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; color: var(--accent-sky); margin-bottom: 6px; text-shadow: 0 1px 4px rgba(0,0,0,0.9); }
 .channel-selector-bar { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; scrollbar-color: rgba(56, 189, 248, 0.4) transparent; }
 
-.btn-bar-channel { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 9px; background: rgba(8, 13, 24, 0.78); border: 1.5px solid rgba(148, 163, 184, 0.22); border-left: 4px solid var(--ch-accent, #38bdf8); border-radius: 11px; color: #f8fafc; text-align: left; cursor: pointer; outline: none; transition: transform 0.12s ease, border-color 0.12s ease, background-color 0.12s ease; }
+.btn-bar-channel { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 9px; background: rgba(8, 13, 24, 0.78); border: 1.5px solid rgba(148, 163, 184, 0.22); border-left: 4px solid var(--ch-accent, #38bdf8); border-radius: 11px; color: #f8fafc; text-align: left; cursor: pointer; outline: none; contain: layout style; transition: transform 0.12s ease, border-color 0.12s ease, background-color 0.12s ease; }
 .btn-bar-channel:focus, .btn-bar-channel:hover { border-color: var(--accent-gold); background: rgba(23, 37, 64, 0.94); transform: translateX(4px); }
 .btn-bar-channel.active { border-color: var(--accent-sky); background: rgba(14, 116, 144, 0.55); }
 .mini-num { font-size: 0.9rem; font-weight: 900; color: var(--accent-gold); min-width: 22px; text-align: center; }

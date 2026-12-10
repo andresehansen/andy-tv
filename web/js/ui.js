@@ -351,6 +351,9 @@
     overlay.classList.toggle("osd-only", useOsdOnly);
     overlay.classList.remove("hidden");
     if (osdWrap) osdWrap.classList.remove("hidden");
+    if (root.AndyTimeshift && typeof root.AndyTimeshift.setOverlayVisible === "function") {
+      root.AndyTimeshift.setOverlayVisible(true);
+    }
 
     const ch = root.AndyPlayer.getCurrentChannel();
     if (!previewedChannelId && ch) updateOsdForChannel(ch, false);
@@ -370,6 +373,9 @@
       overlay.classList.remove("osd-only");
     }
     if (osdWrap) osdWrap.classList.add("hidden");
+    if (root.AndyTimeshift && typeof root.AndyTimeshift.setOverlayVisible === "function") {
+      root.AndyTimeshift.setOverlayVisible(false);
+    }
   }
 
   function isOverlayVisible() {
@@ -982,9 +988,10 @@
         getChannels: () => channels,
         proxyUrl: root.AndyPlayer.CLOUDFLARE_PROXY_URL,
         healthUrl: "health.json",
-        isBusy: (ch) => {
+        isBusy: () => {
+          // Pausar cualquier escaneo de red en segundo plano mientras el usuario está viendo un canal
           const vp = document.getElementById("view-player");
-          return !!(vp && vp.style.display === "flex" && root.AndyPlayer.getCurrentChannel() === ch);
+          return !!(vp && vp.style.display === "flex");
         },
         onUpdate: () => updateCardHealthDots()
       });

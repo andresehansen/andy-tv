@@ -43,6 +43,7 @@
   let ytPlayingFallbackTimer = null;
   let ytRevealTimer = null;
   let ytAutoPlayTimer = null;
+  let ytIdleDestroyTimer = null;
   let ytNeedsLiveSnap = false;
   let ytTuningGraceUntil = 0;
 
@@ -265,6 +266,7 @@
     }
     clearTimeout(ytPlayingFallbackTimer);
     clearTimeout(ytAutoPlayTimer);
+    clearTimeout(ytIdleDestroyTimer);
     ytCurrentVideoId = videoId;
     ytNeedsLiveSnap = !keepPlaylistQueue;
     ytTuningGraceUntil = Date.now() + 2600;
@@ -412,6 +414,7 @@
       return;
     }
     clearTimeout(ytPlayingFallbackTimer);
+    clearTimeout(ytIdleDestroyTimer);
     ytCurrentPlaylistId = playlistId;
     ytQueueConsecutiveErrors = 0;
 
@@ -536,6 +539,18 @@
     if (host) {
       host.style.opacity = "1";
       host.style.display = "none";
+    }
+    // Liberar ~80-150 MB de RAM del iframe de YouTube tras 60s viendo canales HLS o en el menú principal
+    clearTimeout(ytIdleDestroyTimer);
+    if (ytPlayer) {
+      ytIdleDestroyTimer = setTimeout(() => {
+        if (activeEngine === "youtube") return;
+        try { if (ytPlayer && typeof ytPlayer.destroy === "function") ytPlayer.destroy(); } catch (e) {}
+        ytPlayer = null;
+        ytPlayerReady = false;
+        const h = getYtHostEl();
+        if (h) h.innerHTML = "";
+      }, 60_000);
     }
   }
 

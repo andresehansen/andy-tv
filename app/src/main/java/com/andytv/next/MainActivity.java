@@ -60,6 +60,7 @@ import androidx.media3.ui.PlayerView;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
@@ -81,7 +82,8 @@ public class MainActivity extends AppCompatActivity {
     private static final String TAG = "ANDY-TV";
     private static final long FIRST_FRAME_WATCHDOG_MS = 6500L;
     private static final long BUFFERING_WATCHDOG_MS = 10000L;
-    private static final long STATE_POLL_MS = 450L;
+    private static final long STATE_POLL_ACTIVE_MS = 1000L;
+    private static final long STATE_POLL_IDLE_MS = 2500L;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -159,10 +161,36 @@ public class MainActivity extends AppCompatActivity {
     private final Runnable stateSnapshotUpdater = new Runnable() {
         @Override
         public void run() {
-            refreshCachedSnapshots();
-            mainHandler.postDelayed(this, STATE_POLL_MS);
+            boolean exoVisible = exoPlayerView != null && exoPlayerView.getVisibility() == View.VISIBLE;
+            if (exoVisible) {
+                refreshCachedSnapshots();
+                mainHandler.postDelayed(this, STATE_POLL_ACTIVE_MS);
+            } else {
+                mainHandler.postDelayed(this, STATE_POLL_IDLE_MS);
+            }
         }
     };
+
+    private void cleanupLegacyCachesAsync() {
+        new Thread(() -> {
+            try {
+                deleteDirQuietly(new File(getCacheDir(), "timeshift"));
+                deleteDirQuietly(new File(getCacheDir(), "updates"));
+            } catch (Throwable ignored) {}
+        }, "andy-cache-clean").start();
+    }
+
+    private static void deleteDirQuietly(File f) {
+        if (f == null || !f.exists()) return;
+        if (f.isDirectory()) {
+            File[] kids = f.listFiles();
+            if (kids != null) {
+                for (File c : kids) deleteDirQuietly(c);
+            }
+        }
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -211,8 +239,9 @@ public class MainActivity extends AppCompatActivity {
             configureWebView();
 
             // Arranque Offline-First 100% aislado (sin tocar el Worker OTA de la app anterior)
+            cleanupLegacyCachesAsync();
             webView.loadUrl(BuildConfig.LOCAL_ENTRY_URL);
-            mainHandler.postDelayed(stateSnapshotUpdater, STATE_POLL_MS);
+            mainHandler.postDelayed(stateSnapshotUpdater, STATE_POLL_IDLE_MS);
 
         } catch (Throwable t) {
             Log.e(TAG, "Excepción durante onCreate", t);
