@@ -1,0 +1,50 @@
+{
+  "generatedAt": "2026-12-11T01:19:33.628694+00:00",
+  "channels": {
+    "tn": {
+      "status": "alive"
+    },
+    "telefe": {
+      "status": "alive"
+    },
+    "c5n": {
+      "status": "alive"
+    },
+    "eltrece": {
+      "status": "alive"
+    },
+    "elnueve": {
+      "status": "alive"
+    },
+    "americatv": {
+      "status": "alive"
+    },
+    "a24": {
+      "status": "backup"
+    },
+    "tvpublica": {
+      "status": "alive"
+    },
+    "lnmas": {
+      "status": "alive"
+    },
+    "cronica": {
+      "status": "alive"
+    },
+    "canalrural": {
+      "status": "alive"
+    },
+    "canal26": {
+      "status": "alive"
+    },
+    "fifaplus": {
+      "status": "alive"
+    },
+    "quieromusica": {
+      "status": "alive"
+    },
+    "inforio": {
+      "status": "unknown"
+    }
+  }
+}
