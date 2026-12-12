@@ -431,14 +431,15 @@ public class MainActivity extends AppCompatActivity {
             settings.setAlgorithmicDarkeningAllowed(false);
         }
 
-        // User-Agent nativo de Android Tablet/TV Chrome (quita "; wv" y "Mobile"):
+        // User-Agent nativo de Android Chrome limpio (quita "; wv", "Version/4.0" y "Mobile"):
         // 1) Mantiene la decodificación hardware nativa de Android TV (H.264/VP9, cero YT_ERROR_5)
-        // 2) Quitar "Mobile" desbloquea reproducción HD 720p/1080p (evita el tope móvil de 360p/480p)
+        // 2) Quitar "Version/4.0" y "Mobile" evita que YouTube lo trate como WebView móvil con tope 360p/480p
         String defaultUa = settings.getUserAgentString();
         if (defaultUa != null) {
             settings.setUserAgentString(defaultUa
                     .replace("; wv)", ")")
                     .replace(" wv ", " ")
+                    .replace("Version/4.0 ", "")
                     .replace(" Mobile ", " "));
         }
 

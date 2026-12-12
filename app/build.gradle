@@ -15,8 +15,8 @@ android {
         applicationId "com.andytv.next"
         minSdk 23
         targetSdk 34
-        versionCode 317
-        versionName "3.1.7"
+        versionCode 318
+        versionName "3.1.8"
 
         // Aislamiento OTA: WebViewAssetLoader sirve assets/www/ en origen HTTPS local (evita Error 153 de YouTube)
         buildConfigField "String", "LOCAL_ENTRY_URL", "\"https://appassets.androidplatform.net/assets/www/index.html\""

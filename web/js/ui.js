@@ -325,6 +325,7 @@
     if (info && info.height > 0) parts.push(`${info.height}p`);
     if (info && info.fps >= 45) parts.push(`${info.fps}fps`);
     if (src && src.type === "youtube-live") parts.push("YouTube DVR");
+    else if (src && src.type === "youtube-playlist") parts.push("YouTube");
     else if (info && info.timeshiftActive) parts.push("HLS · DVR Local");
     else if (src && src.type === "hls") parts.push("HLS Nativo");
     badge.textContent = parts.join(" · ");
@@ -655,7 +656,7 @@
   function syncSettingsButtons() {
     const gain = root.AndyPlayer ? root.AndyPlayer.getLoudnessGain() : 0;
     const maxH = root.AndyPlayer ? root.AndyPlayer.getMaxVideoHeight() : 0;
-    const ytB = root.AndyPlayer && root.AndyPlayer.getYouTubeBrightness ? root.AndyPlayer.getYouTubeBrightness() : 125;
+    const ytB = root.AndyPlayer && root.AndyPlayer.getYouTubeBrightness ? root.AndyPlayer.getYouTubeBrightness() : 100;
     document.querySelectorAll("[data-loudness]").forEach(b => b.classList.toggle("active", Number(b.dataset.loudness) === gain));
     document.querySelectorAll("[data-quality]").forEach(b => b.classList.toggle("active", Number(b.dataset.quality) === maxH));
     document.querySelectorAll("[data-yt-bright]").forEach(b => b.classList.toggle("active", Number(b.dataset.ytBright) === ytB));
