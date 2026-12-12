@@ -290,7 +290,7 @@
       const yt = adapters.getYtPlayer();
       if (yt && typeof yt.seekTo === "function") {
         const dur = Number(yt.getDuration && yt.getDuration()) || 0;
-        yt.seekTo(Math.max(dur + 86400, 9999999), true);
+        if (dur > 0) yt.seekTo(Math.max(0, dur - 1), true);
         if (typeof yt.playVideo === "function") yt.playVideo();
         setTimeout(pollState, 350);
       }

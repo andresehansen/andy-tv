@@ -110,8 +110,7 @@ public class MainActivity extends AppCompatActivity {
             + ".player-controls-bottom,.player-controls-background,.ytm-autonav-bar,"
             + ".ytp-spinner,.ytp-scrim,.ytp-paid-content-overlay,.ytp-contextmenu{"
             + "display:none!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;}\n"
-            + "video.html5-main-video{"
-            + "filter:brightness(1.22) contrast(1.06) saturate(1.05)!important;opacity:1!important;}\n";
+            + "video.html5-main-video{opacity:1!important;}\n";
     private OkHttpDataSource.Factory okHttpDataSourceFactory;
     private HlsMediaSource.Factory hlsMediaSourceFactory;
     private DefaultMediaSourceFactory defaultMediaSourceFactory;
@@ -430,11 +429,13 @@ public class MainActivity extends AppCompatActivity {
             settings.setAlgorithmicDarkeningAllowed(false);
         }
 
-        // User-Agent Desktop Chrome limpio:
-        // 1) Elimina "; wv" (evita Error 153 de YouTube)
-        // 2) Hace que YouTube sirva el embed Desktop con controls=0 real (oculta los carteles ⏮ ❚❚ ⏭ y el velo oscuro móvil al iniciar cada video)
-        // 3) Desbloquea calidad 1080p HD en canales YouTube Live y Playlists
-        settings.setUserAgentString("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36");
+        // User-Agent nativo de Android Chrome limpio (solo quitar "; wv" para evitar Error 153):
+        // Mantiene la decodificación hardware nativa de Android TV (H.264/VP9 HD) evitando YT_ERROR_5.
+        // Los carteles/velos de YouTube se ocultan limpiamente vía YT_CLEAN_TV_CSS sobre www-player.css.
+        String defaultUa = settings.getUserAgentString();
+        if (defaultUa != null) {
+            settings.setUserAgentString(defaultUa.replace("; wv)", ")").replace(" wv ", " "));
+        }
 
         try {
             CookieManager cm = CookieManager.getInstance();

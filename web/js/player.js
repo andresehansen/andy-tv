@@ -46,6 +46,7 @@
   let ytIdleDestroyTimer = null;
   let ytNeedsLiveSnap = false;
   let ytTuningGraceUntil = 0;
+  let ytError5Retried = false;
 
   // Cola RSS de videos individuales para canales youtube-playlist:
   // Reproducir video por video con loadVideoById (NO loadPlaylist) elimina los carteles ⏮ ❚❚ ⏭
@@ -253,7 +254,7 @@
     ytRevealTimer = setTimeout(revealYtHost, 1600);
   }
 
-  function mountOrLoadYouTube(videoId, keepPlaylistQueue) {
+  function mountOrLoadYouTube(videoId, keepPlaylistQueue, isError5Retry) {
     const host = getYtHostEl();
     const iframe = getIframeEl();
     if (!host) return;
@@ -270,6 +271,7 @@
     ytCurrentVideoId = videoId;
     ytNeedsLiveSnap = !keepPlaylistQueue;
     ytTuningGraceUntil = Date.now() + 2600;
+    if (!isError5Retry) ytError5Retried = false;
     if (!keepPlaylistQueue) {
       ytCurrentPlaylistId = null;
       ytQueueActive = null;
@@ -348,7 +350,7 @@
                   const dur = Number(ev.target.getDuration && ev.target.getDuration()) || 0;
                   const cur = Number(ev.target.getCurrentTime && ev.target.getCurrentTime()) || 0;
                   if (dur > 60 && (dur - cur) > 25) {
-                    ev.target.seekTo(Math.max(dur + 86400, 9999999), true);
+                    ev.target.seekTo(Math.max(0, dur - 1), true);
                   }
                 } catch (e) {}
               }
@@ -376,6 +378,21 @@
             if (root.AndyTimeshift) root.AndyTimeshift.pollState();
           },
           onError: (ev) => {
+            // Recuperación automática ante YT_ERROR_5 (fallo transitorio del decoder HTML5):
+            // destruir y remontar el reproductor 1 vez antes de reportar error al usuario
+            if (ev && ev.data === 5 && !ytError5Retried && ytCurrentVideoId) {
+              ytError5Retried = true;
+              const retryVid = ytCurrentVideoId;
+              const keepQueue = !!ytQueueActive;
+              try { if (ytPlayer && typeof ytPlayer.destroy === "function") ytPlayer.destroy(); } catch (e) {}
+              ytPlayer = null;
+              ytPlayerReady = false;
+              ytCurrentVideoId = null;
+              setTimeout(() => {
+                if (activeEngine === "youtube") mountOrLoadYouTube(retryVid, keepQueue, true);
+              }, 350);
+              return;
+            }
             if (ytQueueActive && ytQueueActive.items && ytQueueActive.items.length > 1 && ytQueueConsecutiveErrors < 4) {
               ytQueueConsecutiveErrors++;
               advancePlaylistQueue(true);
@@ -872,11 +889,10 @@
     if (ytPlayer && ytPlayerReady && typeof ytPlayer.seekTo === "function") {
       try {
         const dur = Number(ytPlayer.getDuration && ytPlayer.getDuration()) || 0;
-        const target = Math.max(dur + 86400, 9999999);
-        ytPlayer.seekTo(target, true);
+        if (dur > 0) ytPlayer.seekTo(Math.max(0, dur - 1), true);
         if (typeof ytPlayer.playVideo === "function") ytPlayer.playVideo();
       } catch (e) {}
-      // Verificar en 950ms si YouTube siguió atrasado (ocurre tras varias horas de TV suspendida) -> recargar limpio
+      // Verificar en 1000ms si YouTube siguió atrasado (ocurre tras varias horas de TV suspendida) -> remontar limpio
       const expectedIdx = currentIndex;
       const expectedVid = src && src.ytVideoId;
       setTimeout(() => {
@@ -885,11 +901,14 @@
           const d2 = Number(ytPlayer.getDuration && ytPlayer.getDuration()) || 0;
           const c2 = Number(ytPlayer.getCurrentTime && ytPlayer.getCurrentTime()) || 0;
           if (d2 > 60 && (d2 - c2) > 40 && expectedVid) {
+            try { ytPlayer.destroy(); } catch (e) {}
+            ytPlayer = null;
+            ytPlayerReady = false;
             ytCurrentVideoId = null;
             mountOrLoadYouTube(expectedVid, false);
           }
         } catch (e) {}
-      }, 950);
+      }, 1000);
     }
     // También comprobar en segundo plano si el canal rotó a una nueva transmisión en vivo
     if (ch && src && src.type === "youtube-live" && (src.ytLivePageUrl || src.altLivePageUrl)) {
