@@ -655,8 +655,10 @@
   function syncSettingsButtons() {
     const gain = root.AndyPlayer ? root.AndyPlayer.getLoudnessGain() : 0;
     const maxH = root.AndyPlayer ? root.AndyPlayer.getMaxVideoHeight() : 0;
+    const ytB = root.AndyPlayer && root.AndyPlayer.getYouTubeBrightness ? root.AndyPlayer.getYouTubeBrightness() : 125;
     document.querySelectorAll("[data-loudness]").forEach(b => b.classList.toggle("active", Number(b.dataset.loudness) === gain));
     document.querySelectorAll("[data-quality]").forEach(b => b.classList.toggle("active", Number(b.dataset.quality) === maxH));
+    document.querySelectorAll("[data-yt-bright]").forEach(b => b.classList.toggle("active", Number(b.dataset.ytBright) === ytB));
     document.querySelectorAll("[data-sleep]").forEach(b => b.classList.toggle("active", Number(b.dataset.sleep) === sleepMinutes));
   }
 
@@ -826,6 +828,7 @@
 
     document.querySelectorAll("[data-loudness]").forEach(b => b.addEventListener("click", () => { root.AndyPlayer.setLoudnessGain(Number(b.dataset.loudness)); syncSettingsButtons(); }));
     document.querySelectorAll("[data-quality]").forEach(b => b.addEventListener("click", () => { root.AndyPlayer.setMaxVideoHeight(Number(b.dataset.quality)); syncSettingsButtons(); }));
+    document.querySelectorAll("[data-yt-bright]").forEach(b => b.addEventListener("click", () => { root.AndyPlayer.setYouTubeBrightness(Number(b.dataset.ytBright)); syncSettingsButtons(); }));
     document.querySelectorAll("[data-sleep]").forEach(b => b.addEventListener("click", () => setSleepTimer(Number(b.dataset.sleep))));
 
     on("btn-back", (e) => { e.stopPropagation(); closePlayer(); });

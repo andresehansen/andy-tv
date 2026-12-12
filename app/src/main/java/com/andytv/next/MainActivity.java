@@ -108,7 +108,9 @@ public class MainActivity extends AppCompatActivity {
             + ".ytp-title,.ytp-title-channel,.ytp-mobile-controls,"
             + ".player-controls-content,.player-controls-top,.player-controls-middle,"
             + ".player-controls-bottom,.player-controls-background,.ytm-autonav-bar,"
-            + ".ytp-spinner,.ytp-scrim,.ytp-paid-content-overlay,.ytp-contextmenu{"
+            + ".ytp-spinner,.ytp-scrim,.ytp-paid-content-overlay,.ytp-contextmenu,"
+            + ".ytp-pause-overlay-backdrop,.ytp-miniplayer-scrim,.ytp-ce-covering-shadow-top,"
+            + ".ytp-gated-actions-overlay-background-overlay,.ytp-ad-player-overlay-top-bar-gradients{"
             + "display:none!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;}\n"
             + "video.html5-main-video{opacity:1!important;}\n";
     private OkHttpDataSource.Factory okHttpDataSourceFactory;
@@ -429,12 +431,15 @@ public class MainActivity extends AppCompatActivity {
             settings.setAlgorithmicDarkeningAllowed(false);
         }
 
-        // User-Agent nativo de Android Chrome limpio (solo quitar "; wv" para evitar Error 153):
-        // Mantiene la decodificación hardware nativa de Android TV (H.264/VP9 HD) evitando YT_ERROR_5.
-        // Los carteles/velos de YouTube se ocultan limpiamente vía YT_CLEAN_TV_CSS sobre www-player.css.
+        // User-Agent nativo de Android Tablet/TV Chrome (quita "; wv" y "Mobile"):
+        // 1) Mantiene la decodificación hardware nativa de Android TV (H.264/VP9, cero YT_ERROR_5)
+        // 2) Quitar "Mobile" desbloquea reproducción HD 720p/1080p (evita el tope móvil de 360p/480p)
         String defaultUa = settings.getUserAgentString();
         if (defaultUa != null) {
-            settings.setUserAgentString(defaultUa.replace("; wv)", ")").replace(" wv ", " "));
+            settings.setUserAgentString(defaultUa
+                    .replace("; wv)", ")")
+                    .replace(" wv ", " ")
+                    .replace(" Mobile ", " "));
         }
 
         try {

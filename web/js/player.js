@@ -14,6 +14,7 @@
   const STORAGE_ASPECT = "andytv_next_aspect";
   const STORAGE_LOUDNESS = "andytv_next_loudness";
   const STORAGE_MAX_HEIGHT = "andytv_next_max_height";
+  const STORAGE_YT_BRIGHTNESS = "andytv_next_yt_brightness";
 
   const ASPECT_MODES = [
     { id: "contain", label: "Ajustar" },
@@ -66,6 +67,7 @@
   let currentAspectIndex = 0;
   let currentLoudnessMb = 0;
   let currentMaxHeight = 0;
+  let currentYtBrightness = 125; // +25% por defecto para compensar plano UI más oscuro en Android TV
   let lastStreamInfo = {};
 
   let hooks = {
@@ -240,6 +242,55 @@
     return true;
   }
 
+  function fitYtHostToHdViewport() {
+    const host = getYtHostEl();
+    if (!host || typeof window === "undefined") return;
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    // En Android TV con density 1.5x/2x el viewport CSS suele ser 960x540 o 640x360,
+    // lo que hace que YouTube ABR limite a 360p/480p. Darle un lienzo lógico 1920x1080
+    // escalado exactamente a 100vw x 100vh desbloquea 720p/1080p HD real.
+    const targetW = 1920;
+    const targetH = 1080;
+    if (vw < targetW || vh < targetH) {
+      host.style.width = `${targetW}px`;
+      host.style.height = `${targetH}px`;
+      host.style.transformOrigin = "0 0";
+      host.style.transform = `scale(${(vw / targetW).toFixed(6)}, ${(vh / targetH).toFixed(6)})`;
+    } else {
+      host.style.width = "100%";
+      host.style.height = "100%";
+      host.style.transform = "none";
+    }
+  }
+
+  function applyYtBrightnessFilter() {
+    const host = getYtHostEl();
+    if (!host) return;
+    const b = Math.max(100, Math.min(150, Number(currentYtBrightness) || 125));
+    if (b <= 100) {
+      host.style.filter = "none";
+    } else {
+      const bright = (b / 100).toFixed(2);
+      const contrast = (1 + (b - 100) * 0.0024).toFixed(2);
+      const sat = (1 + (b - 100) * 0.002).toFixed(2);
+      host.style.filter = `brightness(${bright}) contrast(${contrast}) saturate(${sat})`;
+    }
+  }
+
+  function requestYtHdQuality(playerObj) {
+    if (!playerObj) return;
+    try {
+      const pref = currentMaxHeight === 480 ? "large" : (currentMaxHeight === 720 ? "hd720" : "hd1080");
+      if (typeof playerObj.setPlaybackQualityRange === "function") {
+        playerObj.setPlaybackQualityRange(currentMaxHeight === 480 ? "large" : "hd720", pref);
+      }
+      if (typeof playerObj.setPlaybackQuality === "function") {
+        playerObj.setPlaybackQuality(pref);
+      }
+    } catch (e) {}
+  }
+
   function revealYtHost() {
     clearTimeout(ytRevealTimer);
     const host = getYtHostEl();
@@ -283,10 +334,13 @@
       if (iframe) { iframe.src = ""; iframe.style.display = "none"; }
       ytFallbackActive = false;
       host.style.display = "block";
+      fitYtHostToHdViewport();
+      applyYtBrightnessFilter();
       maskYtHostBriefly();
       try {
         // loadVideoById reproduce un video individual limpio (SIN carteles ⏮ ❚❚ ⏭ de playlist)
-        ytPlayer.loadVideoById({ videoId });
+        ytPlayer.loadVideoById({ videoId, suggestedQuality: currentMaxHeight === 480 ? "large" : (currentMaxHeight === 720 ? "hd720" : "hd1080") });
+        requestYtHdQuality(ytPlayer);
         // Watchdog anti-pausa en zapping: si YouTube queda en CUED (5) o PAUSED (2) tras cambiar de canal, reanudar
         ytAutoPlayTimer = setTimeout(() => {
           if (activeEngine !== "youtube" || !ytPlayer || !ytPlayerReady) return;
@@ -308,6 +362,8 @@
       if (iframe) { iframe.src = ""; iframe.style.display = "none"; }
       ytFallbackActive = false;
       host.style.display = "block";
+      fitYtHostToHdViewport();
+      applyYtBrightnessFilter();
       maskYtHostBriefly();
       host.innerHTML = `<div id="yt-player-inner"></div>`;
       const origin = (root.location && root.location.origin && root.location.origin.startsWith("http"))
@@ -333,6 +389,7 @@
                 ifr.setAttribute("tabindex", "-1");
               }
               ev.target.unMute();
+              requestYtHdQuality(ev.target);
               const st = ev.target.getPlayerState ? ev.target.getPlayerState() : -1;
               if (st === -1 || st === 5 || st === 2) ev.target.playVideo();
             } catch (e) {}
@@ -342,6 +399,7 @@
             if (ev.data === 1) {
               clearTimeout(ytPlayingFallbackTimer);
               ytQueueConsecutiveErrors = 0;
+              requestYtHdQuality(ev.target);
               // En vivos de YouTube (DVR largo como El Nueve/C5N), saltar automáticamente al borde EN VIVO
               // si YouTube reanudó una posición vieja guardada o tras suspender la TV.
               if (ytNeedsLiveSnap && !ytQueueActive && !ytCurrentPlaylistId) {
@@ -472,6 +530,8 @@
       if (iframe) { iframe.src = ""; iframe.style.display = "none"; }
       ytFallbackActive = false;
       host.style.display = "block";
+      fitYtHostToHdViewport();
+      applyYtBrightnessFilter();
       maskYtHostBriefly();
       host.innerHTML = `<div id="yt-player-inner"></div>`;
       const origin = (root.location && root.location.origin && root.location.origin.startsWith("http"))
@@ -1032,6 +1092,12 @@
     }
   }
 
+  function setYouTubeBrightness(pct) {
+    currentYtBrightness = Math.max(100, Math.min(150, Number(pct) || 125));
+    try { localStorage.setItem(STORAGE_YT_BRIGHTNESS, String(currentYtBrightness)); } catch (e) {}
+    applyYtBrightnessFilter();
+  }
+
   function restorePreferences() {
     try {
       const a = parseInt(localStorage.getItem(STORAGE_ASPECT) || "0", 10);
@@ -1040,6 +1106,9 @@
       if (!isNaN(l)) setLoudnessGain(l);
       const q = parseInt(localStorage.getItem(STORAGE_MAX_HEIGHT) || "0", 10);
       if (!isNaN(q)) setMaxVideoHeight(q);
+      const b = parseInt(localStorage.getItem(STORAGE_YT_BRIGHTNESS) || "125", 10);
+      if (!isNaN(b) && b >= 100 && b <= 150) currentYtBrightness = b;
+      applyYtBrightnessFilter();
     } catch (e) {}
   }
 
@@ -1057,6 +1126,10 @@
     hooks = Object.assign(hooks, callbackHooks || {});
     loadPlaylistCacheFromStorage();
     restorePreferences();
+    fitYtHostToHdViewport();
+    if (typeof window !== "undefined" && window.addEventListener) {
+      window.addEventListener("resize", fitYtHostToHdViewport);
+    }
     // Precargar la API de YouTube en segundo plano al iniciar para que el primer canal YT cargue sin doble arranque
     setTimeout(ensureYtApi, 600);
     setTimeout(prewarmTelefeToken, 2000);
@@ -1081,7 +1154,7 @@
     },
     openChannel, commitChannelPlay, changeChannelRelative,
     switchChannelSourceManual, stopPlayback, cycleAspectRatio,
-    setLoudnessGain, setMaxVideoHeight, getProxiedUrl,
+    setLoudnessGain, setMaxVideoHeight, setYouTubeBrightness, getProxiedUrl,
     getCurrentChannel: () => channels[currentIndex] || null,
     getCurrentSource: () => getCurrentSource(channels[currentIndex]),
     getCurrentIndex: () => currentIndex,
@@ -1090,6 +1163,7 @@
     getAspectMode: () => ASPECT_MODES[currentAspectIndex],
     getLoudnessGain: () => currentLoudnessMb,
     getMaxVideoHeight: () => currentMaxHeight,
+    getYouTubeBrightness: () => currentYtBrightness,
     getStreamInfo: () => lastStreamInfo,
     snapYouTubeToLiveEdge,
     _internals: { parseYouTubePlaylistFeed, decodeXmlEntities },
