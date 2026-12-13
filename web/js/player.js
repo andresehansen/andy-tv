@@ -306,32 +306,17 @@
         return;
       }
       reportYouTubeQuality(ytPlayer, false);
-    }, 3500);
-  }
-
-  function sendYouTubeHelperCmd(payload) {
-    try {
-      const host = getYtHostEl();
-      let ifr = null;
-      if (ytPlayer && typeof ytPlayer.getIframe === "function") ifr = ytPlayer.getIframe();
-      if (!ifr && host) ifr = host.querySelector("iframe");
-      if (!ifr) ifr = getIframeEl();
-      if (ifr && ifr.contentWindow) {
-        ifr.contentWindow.postMessage(Object.assign({ type: "ANDY_YT_CMD" }, payload || {}), "*");
-      }
-    } catch (e) {}
+    }, 6000);
   }
 
   function requestYtHdQuality(playerObj) {
-    sendYouTubeHelperCmd({ maxHeight: currentMaxHeight });
     if (!playerObj) return;
     try {
-      const maxQ = currentMaxHeight === 480 ? "large" : (currentMaxHeight === 720 ? "hd720" : "hd1080");
-      const minQ = currentMaxHeight === 480 ? "large" : "hd720";
+      const targetQ = currentMaxHeight === 480 ? "large" : (currentMaxHeight === 720 ? "hd720" : "hd1080");
       if (typeof playerObj.setPlaybackQualityRange === "function") {
-        playerObj.setPlaybackQualityRange(minQ, maxQ);
+        playerObj.setPlaybackQualityRange(targetQ, targetQ);
       } else if (typeof playerObj.setPlaybackQuality === "function") {
-        playerObj.setPlaybackQuality(maxQ);
+        playerObj.setPlaybackQuality(targetQ);
       }
     } catch (e) {}
   }
@@ -447,14 +432,9 @@
               clearTimeout(ytPlayingFallbackTimer);
               ytQueueConsecutiveErrors = 0;
               reportYouTubeQuality(ev.target, true);
-              // En vivos de YouTube (DVR largo de 12hs como El Nueve/C5N), pedir al helper nativo
-              // que verifique isAtLiveHead() y salte al borde real con seekToLiveHead() sin usar seekTo(dur).
               if (ytNeedsLiveSnap && !ytQueueActive && !ytCurrentPlaylistId) {
                 ytNeedsLiveSnap = false;
-                sendYouTubeHelperCmd({ maxHeight: currentMaxHeight });
-                setTimeout(() => {
-                  if (activeEngine === "youtube") sendYouTubeHelperCmd({ maxHeight: currentMaxHeight });
-                }, 1500);
+                requestYtHdQuality(ev.target);
               }
               revealYtHost();
               hooks.onPlaying({ engine: "youtube" });
@@ -998,10 +978,9 @@
     const ch = channels[currentIndex];
     const src = getCurrentSource(ch);
     if (ytPlayer && ytPlayerReady && typeof ytPlayer.seekTo === "function") {
-      sendYouTubeHelperCmd({ snapLive: true, maxHeight: currentMaxHeight });
       try {
         const dur = Number(ytPlayer.getDuration && ytPlayer.getDuration()) || 0;
-        if (dur > 0) ytPlayer.seekTo(dur, true);
+        if (dur > 0) ytPlayer.seekTo(Math.max(0, dur - 1), true);
         if (typeof ytPlayer.playVideo === "function") ytPlayer.playVideo();
       } catch (e) {}
       // Verificar en 1000ms si YouTube siguió atrasado (ocurre tras varias horas de TV suspendida) -> remontar limpio
@@ -1142,8 +1121,8 @@
     if (root.AndroidBridge && typeof root.AndroidBridge.setMaxVideoHeight === "function") {
       root.AndroidBridge.setMaxVideoHeight(currentMaxHeight);
     }
-    if (activeEngine === "youtube") {
-      sendYouTubeHelperCmd({ maxHeight: currentMaxHeight });
+    if (activeEngine === "youtube" && ytPlayer && ytPlayerReady) {
+      requestYtHdQuality(ytPlayer);
     }
   }
 

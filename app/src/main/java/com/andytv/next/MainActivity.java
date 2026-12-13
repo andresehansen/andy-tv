@@ -96,46 +96,6 @@ public class MainActivity extends AppCompatActivity {
     private OkHttpClient sharedHttpClient;
     private OkHttpClient cleanHttpClient;
     private final ConcurrentHashMap<String, byte[]> patchedYtCssCache = new ConcurrentHashMap<>();
-    private volatile String cachedYtJsUrl = null;
-    private volatile byte[] cachedYtJsBytes = null;
-    private static final String YT_HD_LIVE_HELPER_JS = "\n;/* ANDY-TV Native YouTube HD & Live-Head Enforcer */\n"
-            + "(function(){if(window.__andyYtHelperInstalled)return;window.__andyYtHelperInstalled=true;"
-            + "var targetMaxHeight=0,lastVid='',snapDeadline=0,bufSince=0,softCap720=false;"
-            + "function persistQ(m){try{var q=m===480?480:(m===720?720:1080),p=m===480?480:720,n=Date.now();"
-            + "localStorage.setItem('yt-player-quality',JSON.stringify({data:JSON.stringify({quality:q,previousQuality:p}),expiration:n+31104000000,creation:n}));}catch(e){}}"
-            + "function qRank(q){switch(String(q||'').toLowerCase()){"
-            + "case 'highres':case 'hd2160':return 2160;case 'hd1440':return 1440;case 'hd1080':return 1080;"
-            + "case 'hd720':return 720;case 'large':return 480;case 'medium':return 360;case 'small':return 240;case 'tiny':return 144;default:return 0;}}"
-            + "function pickLockQ(av){"
-            + "if(targetMaxHeight===480)return av.indexOf('large')!==-1?'large':av[0];"
-            + "if(targetMaxHeight===720||softCap720){if(av.indexOf('hd720')!==-1)return 'hd720';if(av.indexOf('large')!==-1)return 'large';return av[0];}"
-            + "if(av.indexOf('hd1080')!==-1)return 'hd1080';if(av.indexOf('hd720')!==-1)return 'hd720';if(av.indexOf('large')!==-1)return 'large';return av[0];}"
-            + "function enforceHd(mp,force){if(!mp||typeof mp.setPlaybackQualityRange!=='function')return;try{"
-            + "var av=typeof mp.getAvailableQualityLevels==='function'?(mp.getAvailableQualityLevels()||[]):[];if(!av.length)return;"
-            + "var cur=typeof mp.getPlaybackQuality==='function'?mp.getPlaybackQuality():'',ch=qRank(cur);"
-            + "var q=pickLockQ(av),qh=qRank(q);"
-            + "if(q&&(force||ch===0||ch<qh||(targetMaxHeight>0&&ch>targetMaxHeight))){mp.setPlaybackQualityRange(q,q);}"
-            + "}catch(e){}}"
-            + "function snapLive(mp,force){if(!mp)return;try{"
-            + "var vd=typeof mp.getVideoData==='function'?mp.getVideoData():null;if(!vd||!vd.isLive)return;"
-            + "var hasHeadFn=typeof mp.isAtLiveHead==='function';"
-            + "var atHead=hasHeadFn?mp.isAtLiveHead():true;"
-            + "if(force||!atHead){if(typeof mp.seekToLiveHead==='function')mp.seekToLiveHead();}"
-            + "}catch(e){}}"
-            + "persistQ(0);"
-            + "window.addEventListener('message',function(ev){try{var d=ev&&ev.data;"
-            + "if(typeof d==='string'&&d.indexOf('ANDY_YT_CMD')!==-1)d=JSON.parse(d);"
-            + "if(!d||d.type!=='ANDY_YT_CMD')return;var mp=document.getElementById('movie_player');"
-            + "if(typeof d.maxHeight==='number'){targetMaxHeight=d.maxHeight;softCap720=false;persistQ(targetMaxHeight);enforceHd(mp,true);}"
-            + "if(d.snapLive){snapLive(mp,true);}}catch(e){}});"
-            + "setInterval(function(){var mp=document.getElementById('movie_player');if(!mp)return;try{"
-            + "var st=typeof mp.getPlayerState==='function'?mp.getPlayerState():-1;"
-            + "var vd=typeof mp.getVideoData==='function'?mp.getVideoData():null;"
-            + "var vid=(vd&&vd.video_id)?String(vd.video_id):'';"
-            + "if(vid&&vid!==lastVid){lastVid=vid;softCap720=false;bufSince=0;snapDeadline=Date.now()+9000;enforceHd(mp,true);}"
-            + "if(st===3){if(!bufSince)bufSince=Date.now();else if(!softCap720&&targetMaxHeight===0&&(Date.now()-bufSince)>7500){softCap720=true;enforceHd(mp,true);}}else{bufSince=0;}"
-            + "if(st===1){enforceHd(mp,false);if(Date.now()<snapDeadline){snapLive(mp,false);}}"
-            + "}catch(e){}},2500);})();\n";
     private static final String YT_CLEAN_TV_CSS = "\n/* ANDY-TV Clean TV Kiosk CSS */\n"
             + ".ytp-chrome-top,.ytp-gradient-top,.ytp-gradient-bottom,"
             + ".ytp-pause-overlay,.ytp-pause-overlay-container,.ytp-scroll-min,"
@@ -206,8 +166,6 @@ public class MainActivity extends AppCompatActivity {
             if (exoVisible) {
                 refreshCachedSnapshots();
                 mainHandler.postDelayed(this, STATE_POLL_ACTIVE_MS);
-            } else {
-                mainHandler.postDelayed(this, STATE_POLL_IDLE_MS);
             }
         }
     };
@@ -282,7 +240,6 @@ public class MainActivity extends AppCompatActivity {
             // Arranque Offline-First 100% aislado (sin tocar el Worker OTA de la app anterior)
             cleanupLegacyCachesAsync();
             webView.loadUrl(BuildConfig.LOCAL_ENTRY_URL);
-            mainHandler.postDelayed(stateSnapshotUpdater, STATE_POLL_IDLE_MS);
 
         } catch (Throwable t) {
             Log.e(TAG, "Excepción durante onCreate", t);
@@ -328,25 +285,19 @@ public class MainActivity extends AppCompatActivity {
         defaultMediaSourceFactory = new DefaultMediaSourceFactory(this)
                 .setDataSourceFactory(okHttpDataSourceFactory);
 
-        // ABR estable (evita saltos constantes 720p<->1080p que causan microcortes en Telefe/HLS)
-        AdaptiveTrackSelection.Factory adaptiveFactory = new AdaptiveTrackSelection.Factory(
-                6_000,  // minDurationForQualityIncreaseMs
-                18_000, // maxDurationForQualityDecreaseMs
-                15_000, // minDurationToRetainAfterDiscardMs
-                0.68f   // bandwidthFraction (margen seguro para Wi-Fi TV)
-        );
-        trackSelector = new DefaultTrackSelector(this, adaptiveFactory);
+        // TrackSelector estándar de Media3 (subida rápida y ágil a 1080p, igual que AndyTV Plus 2)
+        trackSelector = new DefaultTrackSelector(this);
         trackSelector.setParameters(trackSelector.buildUponParameters()
                 .setExceedRendererCapabilitiesIfNecessary(false)
                 .build());
 
-        // Buffer estable para HLS directo (sin back-buffer en disco ni conflictos con Google DAI)
+        // Buffer ágil para HLS directo (12s/35s: menor RAM y zapping más rápido)
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
                 .setBufferDurationsMs(
-                        18_000, // minBufferMs (colchón firme ante picos de CDN/Wi-Fi)
-                        45_000, // maxBufferMs
-                        1_500,  // bufferForPlaybackMs (arranque ágil sin quedarse seco)
-                        3_500   // bufferForPlaybackAfterRebufferMs (evita microcortes repetidos)
+                        12_000, // minBufferMs
+                        35_000, // maxBufferMs
+                        1_500,  // bufferForPlaybackMs
+                        3_000   // bufferForPlaybackAfterRebufferMs
                 )
                 .build();
 
@@ -415,6 +366,7 @@ public class MainActivity extends AppCompatActivity {
             public void onPlayerError(@NonNull PlaybackException error) {
                 mainHandler.removeCallbacks(firstFrameWatchdog);
                 mainHandler.removeCallbacks(bufferingWatchdog);
+                mainHandler.removeCallbacks(stateSnapshotUpdater);
                 String code = classifyPlaybackError(error);
                 Log.e(TAG, "ExoPlayer error [" + code + "]: " + error.getMessage(), error);
 
@@ -526,10 +478,6 @@ public class MainActivity extends AppCompatActivity {
                         WebResourceResponse cssResp = fetchPatchedYouTubeCss(u);
                         if (cssResp != null) return cssResp;
                     }
-                    if (u.contains("youtube.com/s/player/") && u.endsWith("/base.js")) {
-                        WebResourceResponse jsResp = fetchPatchedYouTubeJs(u);
-                        if (jsResp != null) return jsResp;
-                    }
                 }
                 return super.shouldInterceptRequest(view, request);
             }
@@ -580,37 +528,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private WebResourceResponse fetchPatchedYouTubeJs(String url) {
-        try {
-            byte[] cached = url.equals(cachedYtJsUrl) ? cachedYtJsBytes : null;
-            if (cached == null && cleanHttpClient != null) {
-                Request req = new Request.Builder()
-                        .url(url)
-                        .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
-                        .build();
-                try (Response resp = cleanHttpClient.newCall(req).execute()) {
-                    if (!resp.isSuccessful() || resp.body() == null) return null;
-                    byte[] origBytes = resp.body().bytes();
-                    byte[] helperBytes = YT_HD_LIVE_HELPER_JS.getBytes(StandardCharsets.UTF_8);
-                    cached = new byte[origBytes.length + helperBytes.length];
-                    System.arraycopy(origBytes, 0, cached, 0, origBytes.length);
-                    System.arraycopy(helperBytes, 0, cached, origBytes.length, helperBytes.length);
-                    cachedYtJsUrl = url;
-                    cachedYtJsBytes = cached;
-                    Log.i(TAG, "base.js de YouTube parcheado (" + cached.length + " B)");
-                }
-            }
-            if (cached == null) return null;
-            Map<String, String> headers = new HashMap<>();
-            headers.put("Access-Control-Allow-Origin", "*");
-            headers.put("Cache-Control", "public, max-age=86400");
-            return new WebResourceResponse("application/javascript", "UTF-8", 200, "OK", headers, new ByteArrayInputStream(cached));
-        } catch (Throwable t) {
-            Log.w(TAG, "No se pudo parchear base.js de YouTube, usando original", t);
-            return null;
-        }
-    }
-
     /* =========================================================================
        REPRODUCCIÓN NATIVA (SIN RECREAR EXOPLAYER)
        ========================================================================= */
@@ -622,6 +539,7 @@ public class MainActivity extends AppCompatActivity {
 
                 mainHandler.removeCallbacks(firstFrameWatchdog);
                 mainHandler.removeCallbacks(bufferingWatchdog);
+                mainHandler.removeCallbacks(stateSnapshotUpdater);
                 firstFrameRendered = false;
                 hitMinSeekLimit = false;
                 userPausedExo = false;
@@ -653,6 +571,8 @@ public class MainActivity extends AppCompatActivity {
                 exoPlayer.setPlayWhenReady(true);
 
                 mainHandler.postDelayed(firstFrameWatchdog, FIRST_FRAME_WATCHDOG_MS);
+                mainHandler.removeCallbacks(stateSnapshotUpdater);
+                mainHandler.postDelayed(stateSnapshotUpdater, STATE_POLL_ACTIVE_MS);
                 if (webView != null) webView.requestFocus();
             } catch (Throwable t) {
                 Log.e(TAG, "Error en playNativeHlsWithHeaders", t);
@@ -690,6 +610,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 mainHandler.removeCallbacks(firstFrameWatchdog);
                 mainHandler.removeCallbacks(bufferingWatchdog);
+                mainHandler.removeCallbacks(stateSnapshotUpdater);
                 firstFrameRendered = false;
                 currentUpstreamUrl = null;
                 currentPlayingViaProxy = false;
