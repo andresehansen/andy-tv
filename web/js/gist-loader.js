@@ -157,6 +157,11 @@
   function resolveRawGistUrl(url) {
     const clean = String(url || "").trim();
     if (!clean) return "";
+    // Si es un enlace Raw con hash de commit fijo (/raw/<40-hex>/archivo), quitar el hash para traer SIEMPRE la última versión
+    const mPinnedRaw = clean.match(/^(https?:\/\/gist\.githubusercontent\.com\/[^\/?#]+\/[a-f0-9]{8,}\/raw)\/[a-f0-9]{20,}(\/[^?#]+)?(?:\?.*)?$/i);
+    if (mPinnedRaw) {
+      return mPinnedRaw[1] + (mPinnedRaw[2] || "");
+    }
     // Convierte https://gist.github.com/<user>/<id> (con o sin / o #file) a URL Raw automática
     const mUser = clean.match(/^https?:\/\/gist\.github\.com\/([^\/?#]+)\/([a-f0-9]{8,})(?:\/?(?:#.*|\?.*)?)?$/i);
     if (mUser) {

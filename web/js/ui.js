@@ -766,17 +766,31 @@
     };
 
     on("btn-sync-cloud", async () => {
-      showToast({ number: "↻", name: "Buscando actualizaciones OTA, EPG y Gist..." });
+      showToast({ number: "↻", name: "Actualizando Gist, guía EPG y OTA..." });
+      await refreshGistChannels(false);
+      if (root.AndyEpg) await root.AndyEpg.loadExternalEpg(epgUrls());
+      refreshVisibleEpg();
       if (root.AndroidBridge && typeof root.AndroidBridge.checkOtaUpdate === "function") {
         root.AndroidBridge.checkOtaUpdate(true);
         return;
       }
-      await refreshGistChannels(false);
-      if (root.AndyEpg) await root.AndyEpg.loadExternalEpg(epgUrls());
       if (root.AndySourceHealth) await root.AndySourceHealth.scan();
-      refreshVisibleEpg();
       updateCardHealthDots();
-      showToast({ number: "✓", name: "Señales y guía actualizadas" });
+      showToast({ number: "✓", name: "Gist, señales y guía actualizados" });
+    });
+
+    on("btn-refresh-gist", async () => {
+      const gistInp = document.getElementById("input-gist-url");
+      const url = (gistInp && gistInp.value.trim()) || (root.AndyGist && root.AndyGist.getSavedUrl()) || "";
+      if (!url) {
+        showToast({ number: "!", name: "Primero pegá o escaneá la URL de tu Gist" });
+        return;
+      }
+      if (root.AndyGist) root.AndyGist.setSavedUrl(url);
+      if (gistInp && root.AndyGist) gistInp.value = root.AndyGist.getSavedUrl();
+      showToast({ number: "↻", name: "Descargando última versión del Gist..." });
+      await refreshGistChannels(false);
+      closeAllModals();
     });
 
     on("btn-save-m3u", async () => {
