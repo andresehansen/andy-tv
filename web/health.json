@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T23:37:50.705232+00:00",
+  "generatedAt": "2026-12-15T04:45:14.514885+00:00",
   "channels": {
     "tn": {
       "status": "alive"
@@ -23,8 +23,7 @@
       "status": "backup"
     },
     "tvpublica": {
-      "status": "alive",
-      "liveYtVideoId": "L5PgFJiwzqw"
+      "status": "alive"
     },
     "lnmas": {
       "status": "alive"
