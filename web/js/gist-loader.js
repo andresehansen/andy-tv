@@ -132,9 +132,28 @@
     return out;
   }
 
+  const GENRE_ORDER = [
+    "aire",
+    "noticias",
+    "deportes",
+    "musica",
+    "telenovelas",
+    "entretenimiento",
+    "documentales",
+    "infantil",
+    "fe",
+    "extra"
+  ];
+
+  function genreRank(cat) {
+    const c = String(cat || "extra").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    const idx = GENRE_ORDER.indexOf(c);
+    return idx >= 0 ? idx : GENRE_ORDER.length;
+  }
+
   function mergeIntoChannels(baseChannels, extraChannels) {
-    const merged = baseChannels.map(c => ({ ...c, sources: (c.sources || []).map(s => ({ ...s })) }));
-    let nextNum = merged.reduce((m, c) => Math.max(m, Number(c.number) || 0), 0) + 1;
+    const merged = baseChannels.map((c, idx) => ({ ...c, _origIdx: idx, sources: (c.sources || []).map(s => ({ ...s })) }));
+    let seq = merged.length;
 
     extraChannels.forEach(ext => {
       const existing = merged.find(c => c.id === ext.id);
@@ -148,10 +167,22 @@
           if (!dup) existing.sources.push(s);
         });
       } else {
-        merged.push({ ...ext, number: nextNum++ });
+        merged.push({ ...ext, _origIdx: seq++ });
       }
     });
-    return merged;
+
+    merged.sort((a, b) => {
+      const ga = genreRank(a.category);
+      const gb = genreRank(b.category);
+      if (ga !== gb) return ga - gb;
+      return a._origIdx - b._origIdx;
+    });
+
+    return merged.map((c, idx) => {
+      const copy = { ...c, number: idx + 1 };
+      delete copy._origIdx;
+      return copy;
+    });
   }
 
   function resolveRawGistUrl(url) {

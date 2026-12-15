@@ -148,8 +148,11 @@ test("AndyGist: parsea formato español canales[], youtube-playlist y headers ca
 
   const merged = gist.mergeIntoChannels(channels, parsed);
   assert.equal(merged.length, channels.length + 2);
-  assert.equal(merged[channels.length].number, channels.length + 1);
-  assert.equal(merged[channels.length + 1].number, channels.length + 2);
+  assert.equal(merged[0].number, 1);
+  assert.equal(merged[merged.length - 1].number, merged.length);
+  const f1Idx = merged.findIndex(c => c.id === "formula1_tv");
+  const fifaIdx = merged.findIndex(c => c.id === "fifaplus");
+  assert.ok(f1Idx > fifaIdx && f1Idx < merged.findIndex(c => c.id === "quieromusica"), "Deportes del Gist deben agruparse junto a Deportes");
 
   assert.equal(
     gist.resolveRawGistUrl("https://gist.github.com/demo/0123456789abcdef0123456789abcdef"),
