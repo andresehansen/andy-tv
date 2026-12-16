@@ -1,13 +1,7 @@
 {
-  "generatedAt": "2026-12-15T04:45:14.514885+00:00",
+  "generatedAt": "2026-12-16T03:35:23.126863+00:00",
   "channels": {
-    "tn": {
-      "status": "alive"
-    },
     "telefe": {
-      "status": "alive"
-    },
-    "c5n": {
       "status": "alive"
     },
     "eltrece": {
@@ -19,11 +13,20 @@
     "americatv": {
       "status": "alive"
     },
-    "a24": {
-      "status": "backup"
-    },
     "tvpublica": {
       "status": "alive"
+    },
+    "canalrural": {
+      "status": "alive"
+    },
+    "tn": {
+      "status": "alive"
+    },
+    "c5n": {
+      "status": "alive"
+    },
+    "a24": {
+      "status": "backup"
     },
     "lnmas": {
       "status": "alive"
@@ -31,20 +34,17 @@
     "cronica": {
       "status": "alive"
     },
-    "canalrural": {
-      "status": "alive"
-    },
     "canal26": {
       "status": "alive"
+    },
+    "inforio": {
+      "status": "unknown"
     },
     "fifaplus": {
       "status": "alive"
     },
     "quieromusica": {
       "status": "alive"
-    },
-    "inforio": {
-      "status": "unknown"
     }
   }
 }
