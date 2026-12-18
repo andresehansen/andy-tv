@@ -50,6 +50,8 @@
   let ytNeedsLiveSnap = false;
   let ytTuningGraceUntil = 0;
   let ytError5Retried = false;
+  let playGen = 0;
+  let silentReconnectTimer = null;
 
   // Cola RSS de videos individuales para canales youtube-playlist:
   // Reproducir video por video con loadVideoById (NO loadPlaylist) elimina los carteles ⏮ ❚❚ ⏭
@@ -370,17 +372,19 @@
       startYouTubeQualityPoll();
       try {
         // loadVideoById reproduce un video individual limpio (SIN carteles ⏮ ❚❚ ⏭ de playlist)
+        if (typeof ytPlayer.unMute === "function") ytPlayer.unMute();
         ytPlayer.loadVideoById({ videoId, suggestedQuality: currentMaxHeight === 480 ? "large" : (currentMaxHeight === 720 ? "hd720" : "hd1080") });
         requestYtHdQuality(ytPlayer);
+        const myGen = playGen;
         // Watchdog anti-pausa en zapping: si YouTube queda en CUED (5) o PAUSED (2) tras cambiar de canal, reanudar
         ytAutoPlayTimer = setTimeout(() => {
-          if (activeEngine !== "youtube" || !ytPlayer || !ytPlayerReady) return;
+          if (myGen !== playGen || activeEngine !== "youtube" || !ytPlayer || !ytPlayerReady) return;
           try {
             const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
             if (st === -1 || st === 2 || st === 5) ytPlayer.playVideo();
           } catch (e) {}
         }, 650);
-        ytPlayingFallbackTimer = setTimeout(() => { revealYtHost(); hooks.onPlaying({ engine: "youtube" }); }, 1400);
+        ytPlayingFallbackTimer = setTimeout(() => { if (myGen === playGen && activeEngine === "youtube") { revealYtHost(); hooks.onPlaying({ engine: "youtube" }); } }, 1400);
         return;
       } catch (e) {
         try { ytPlayer.destroy(); } catch (err) {}
@@ -414,6 +418,11 @@
         events: {
           onReady: (ev) => {
             ytPlayerReady = true;
+            if (activeEngine !== "youtube") {
+              try { ev.target.mute(); ev.target.stopVideo(); } catch (e) {}
+              return;
+            }
+            const myGen = playGen;
             try {
               const ifr = ev.target.getIframe && ev.target.getIframe();
               if (ifr) {
@@ -425,9 +434,15 @@
               const st = ev.target.getPlayerState ? ev.target.getPlayerState() : -1;
               if (st === -1 || st === 5 || st === 2) ev.target.playVideo();
             } catch (e) {}
-            ytPlayingFallbackTimer = setTimeout(() => { revealYtHost(); hooks.onPlaying({ engine: "youtube" }); }, 900);
+            ytPlayingFallbackTimer = setTimeout(() => { if (myGen === playGen && activeEngine === "youtube") { revealYtHost(); hooks.onPlaying({ engine: "youtube" }); } }, 900);
           },
           onStateChange: (ev) => {
+            if (activeEngine !== "youtube") {
+              if (ev.data === 1 || ev.data === 3) {
+                try { ev.target.mute(); ev.target.stopVideo(); } catch (e) {}
+              }
+              return;
+            }
             if (ev.data === 1) {
               clearTimeout(ytPlayingFallbackTimer);
               ytQueueConsecutiveErrors = 0;
@@ -505,7 +520,8 @@
     }
   }
 
-  async function mountOrLoadYouTubePlaylist(playlistId, expectedChannelIdx) {
+  async function mountOrLoadYouTubePlaylist(playlistId, expectedChannelIdx, expectedGen) {
+    const myGen = expectedGen == null ? playGen : expectedGen;
     const host = getYtHostEl();
     const iframe = getIframeEl();
     if (!host || !playlistId) return;
@@ -522,7 +538,7 @@
 
     // 1. Camino preferido: cola RSS de videos individuales (cero botones ⏮ ❚❚ ⏭ y zapping instantáneo)
     const items = await fetchPlaylistQueue(playlistId).catch(() => []);
-    if (expectedChannelIdx !== undefined && currentIndex !== expectedChannelIdx) return;
+    if (myGen !== playGen || activeEngine !== "youtube" || (expectedChannelIdx !== undefined && currentIndex !== expectedChannelIdx)) return;
     if (items.length > 0) {
       const idx = (ytPlaylistCursor[playlistId] || 0) % items.length;
       ytQueueActive = { playlistId, items, index: idx };
@@ -578,6 +594,10 @@
         events: {
           onReady: (ev) => {
             ytPlayerReady = true;
+            if (activeEngine !== "youtube") {
+              try { ev.target.mute(); ev.target.stopVideo(); } catch (e) {}
+              return;
+            }
             try {
               const ifr = ev.target.getIframe && ev.target.getIframe();
               if (ifr) {
@@ -588,9 +608,15 @@
               const st = ev.target.getPlayerState ? ev.target.getPlayerState() : -1;
               if (st === -1 || st === 5 || st === 2) ev.target.playVideo();
             } catch (e) {}
-            ytPlayingFallbackTimer = setTimeout(() => { revealYtHost(); hooks.onPlaying({ engine: "youtube" }); }, 1400);
+            ytPlayingFallbackTimer = setTimeout(() => { if (myGen === playGen && activeEngine === "youtube") { revealYtHost(); hooks.onPlaying({ engine: "youtube" }); } }, 1400);
           },
           onStateChange: (ev) => {
+            if (activeEngine !== "youtube") {
+              if (ev.data === 1 || ev.data === 3) {
+                try { ev.target.mute(); ev.target.stopVideo(); } catch (e) {}
+              }
+              return;
+            }
             if (ev.data === 1) {
               clearTimeout(ytPlayingFallbackTimer);
               revealYtHost();
@@ -632,17 +658,31 @@
     ytQualityPollTimer = null;
     ytLastReportedQuality = "";
     const host = getYtHostEl();
+    const iframe = getIframeEl();
     ytCurrentVideoId = null;
     ytCurrentPlaylistId = null;
     ytQueueActive = null;
     ytQueueConsecutiveErrors = 0;
+    if (ytFallbackActive && iframe) {
+      iframe.src = "";
+      iframe.style.display = "none";
+    }
     ytFallbackActive = false;
-    if (ytPlayer && ytPlayerReady) {
-      try {
-        // stopVideo libera el decodificador hardware de YouTube antes de iniciar ExoPlayer
-        if (typeof ytPlayer.stopVideo === "function") ytPlayer.stopVideo();
-        else if (typeof ytPlayer.pauseVideo === "function") ytPlayer.pauseVideo();
-      } catch (e) {}
+    if (ytPlayer) {
+      if (ytPlayerReady) {
+        try {
+          // Silenciar primero (instantáneo) y frenar para evitar audio mezclado al zappear a HLS
+          if (typeof ytPlayer.mute === "function") ytPlayer.mute();
+          if (typeof ytPlayer.pauseVideo === "function") ytPlayer.pauseVideo();
+          if (typeof ytPlayer.stopVideo === "function") ytPlayer.stopVideo();
+        } catch (e) {}
+      } else {
+        // Si todavía estaba inicializando al zappear, destruirlo de inmediato para que no arranque oculto
+        try { if (typeof ytPlayer.destroy === "function") ytPlayer.destroy(); } catch (e) {}
+        ytPlayer = null;
+        ytPlayerReady = false;
+        if (host) host.innerHTML = "";
+      }
     }
     if (host) {
       host.style.opacity = "1";
@@ -796,6 +836,10 @@
     const source = getCurrentSource(channel);
     if (!source) return;
 
+    const myGen = ++playGen;
+    clearTimeout(silentReconnectTimer);
+    silentReconnectTimer = null;
+
     const srcIdx = channel.currentSourceIndex || 0;
     triedSourceIndices.add(srcIdx);
     lastStreamInfo = {};
@@ -810,30 +854,31 @@
       setTransparentBackdrop(false);
     } else {
       clearWebMedia(true);
+      activeEngine = "exoplayer";
       pauseYouTubeIfActive();
       setTransparentBackdrop(true);
     }
 
     if (sourceType === "hls") {
       const rawUrl = source.url || channel.hlsUrl;
-      await startHls(channel, source, source.useProxy ? getProxiedUrl(rawUrl) : rawUrl, false);
+      await startHls(channel, source, source.useProxy ? getProxiedUrl(rawUrl) : rawUrl, false, myGen);
     } else if (sourceType === "telefe-token") {
-      await startTelefeToken(channel, source, false);
+      await startTelefeToken(channel, source, false, myGen);
     } else if (sourceType === "telefe-official") {
-      await startTelefeOfficialEmbed(channel, source);
+      await startTelefeOfficialEmbed(channel, source, myGen);
     } else if (sourceType === "youtube-live") {
       activeEngine = "youtube";
       setReferrerPolicy("strict-origin-when-cross-origin");
       if (source.ytVideoId) {
         mountOrLoadYouTube(source.ytVideoId);
-        autoHealYouTubeInBackground(channel, source, targetIdx);
+        autoHealYouTubeInBackground(channel, source, targetIdx, false, myGen);
       } else {
-        autoHealYouTubeInBackground(channel, source, targetIdx, true);
+        autoHealYouTubeInBackground(channel, source, targetIdx, true, myGen);
       }
     } else if (sourceType === "youtube-playlist") {
       activeEngine = "youtube";
       setReferrerPolicy("strict-origin-when-cross-origin");
-      mountOrLoadYouTubePlaylist(source.ytPlaylistId, targetIdx);
+      mountOrLoadYouTubePlaylist(source.ytPlaylistId, targetIdx, myGen);
     } else if (sourceType === "embed") {
       pauseYouTubeIfActive();
       activeEngine = "embed";
@@ -842,33 +887,37 @@
       if (iframe) {
         iframe.style.display = "block";
         iframe.src = source.url || channel.embedUrl;
-        embedTimeout = setTimeout(() => { if (currentIndex === targetIdx) hooks.onPlaying({ engine: "embed" }); }, 2500);
-        iframe.onload = () => { if (currentIndex === targetIdx) { clearTimeout(embedTimeout); hooks.onPlaying({ engine: "embed" }); } };
+        embedTimeout = setTimeout(() => { if (myGen === playGen && currentIndex === targetIdx) hooks.onPlaying({ engine: "embed" }); }, 2500);
+        iframe.onload = () => { if (myGen === playGen && currentIndex === targetIdx) { clearTimeout(embedTimeout); hooks.onPlaying({ engine: "embed" }); } };
       }
     }
 
+    if (myGen !== playGen) return;
     if (root.AndyTimeshift) root.AndyTimeshift.startPolling();
     setTimeout(prefetchNeighbors, 1500);
   }
 
-  async function startTelefeToken(channel, source, forceRefresh) {
+  async function startTelefeToken(channel, source, forceRefresh, expectedGen) {
     const activeIdx = currentIndex;
+    const myGen = expectedGen == null ? playGen : expectedGen;
     try {
       const token = await getTelefeToken(channel, forceRefresh);
-      if (currentIndex !== activeIdx) return;
+      if (myGen !== playGen || currentIndex !== activeIdx) return;
       const streamId = source.streamId || channel.streamId;
       const proxiedM3u8 = getProxiedUrl(`https://mdstrm.com/live-stream-playlist/${streamId}.m3u8?access_token=${token}`);
-      await startHls(channel, source, proxiedM3u8, false);
+      await startHls(channel, source, proxiedM3u8, false, myGen);
     } catch (e) {
+      if (myGen !== playGen) return;
       handlePlaybackFailure("TELEFE_TOKEN_ERR", e.message);
     }
   }
 
-  async function startTelefeOfficialEmbed(channel, source) {
+  async function startTelefeOfficialEmbed(channel, source, expectedGen) {
     const activeIdx = currentIndex;
+    const myGen = expectedGen == null ? playGen : expectedGen;
     try {
       const token = await getTelefeToken(channel, false);
-      if (currentIndex !== activeIdx) return;
+      if (myGen !== playGen || currentIndex !== activeIdx) return;
       pauseYouTubeIfActive();
       activeEngine = "embed";
       setReferrerPolicy("no-referrer-when-downgrade");
@@ -876,14 +925,17 @@
       if (iframe) {
         iframe.style.display = "block";
         iframe.src = `https://mdstrm.com/live-stream/${source.streamId}?player=${source.playerId}&access_token=${token}&autoplay=true`;
-        setTimeout(() => { if (currentIndex === activeIdx) hooks.onPlaying({ engine: "embed" }); }, 1400);
+        setTimeout(() => { if (myGen === playGen && currentIndex === activeIdx) hooks.onPlaying({ engine: "embed" }); }, 1400);
       }
     } catch (e) {
+      if (myGen !== playGen) return;
       handlePlaybackFailure("TELEFE_EMBED_ERR", e.message);
     }
   }
 
-  async function startHls(channel, source, playbackUrl, forceWebHlsJs) {
+  async function startHls(channel, source, playbackUrl, forceWebHlsJs, expectedGen) {
+    const myGen = expectedGen == null ? playGen : expectedGen;
+    if (myGen !== playGen) return;
     if (!forceWebHlsJs && hasNativeAndroid() && source.preferNativeAndroid !== false) {
       activeEngine = "exoplayer";
       setTransparentBackdrop(true);
@@ -943,33 +995,36 @@
     }
   }
 
-  async function autoHealYouTubeInBackground(channel, source, targetIdx, mustResolveNow) {
+  async function autoHealYouTubeInBackground(channel, source, targetIdx, mustResolveNow, expectedGen) {
+    const myGen = expectedGen == null ? playGen : expectedGen;
     const pageUrl = source.ytLivePageUrl || source.altLivePageUrl;
     if (!pageUrl || !CLOUDFLARE_PROXY_URL) {
-      if (mustResolveNow) handlePlaybackFailure("YT_NO_LIVE_ID", "Sin vivo activo");
+      if (mustResolveNow && myGen === playGen) handlePlaybackFailure("YT_NO_LIVE_ID", "Sin vivo activo");
       return;
     }
     try {
       const resp = await fetch(getProxiedUrl(pageUrl));
+      if (myGen !== playGen) return;
       if (!resp.ok) {
         if (mustResolveNow) handlePlaybackFailure("YT_RESOLVE_HTTP_" + resp.status, "Sin vivo activo");
         return;
       }
       const html = await resp.text();
+      if (myGen !== playGen) return;
       const isLive = /"isLive"\s*:\s*true/i.test(html) || /"isLiveNow"\s*:\s*true/i.test(html);
       const canon = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})"/);
       const detected = isLive && canon ? canon[1] : null;
       if (detected && detected !== source.ytVideoId) {
         source.ytVideoId = detected;
         // Siempre cambiar al videoId EN VIVO actual (el anterior puede haber quedado como grabación VOD terminada)
-        if (currentIndex === targetIdx && activeEngine === "youtube") {
+        if (myGen === playGen && currentIndex === targetIdx && activeEngine === "youtube") {
           mountOrLoadYouTube(detected);
         }
-      } else if (mustResolveNow) {
+      } else if (mustResolveNow && myGen === playGen) {
         handlePlaybackFailure("YT_OFFLINE", "El canal no está transmitiendo en vivo ahora");
       }
     } catch (e) {
-      if (mustResolveNow) handlePlaybackFailure("YT_RESOLVE_ERR", e.message);
+      if (mustResolveNow && myGen === playGen) handlePlaybackFailure("YT_RESOLVE_ERR", e.message);
     }
   }
 
@@ -1022,6 +1077,23 @@
 
     if (code === "DECODE_ERROR" && activeEngine === "exoplayer" && source && source.url) {
       startHls(channel, source, source.useProxy ? getProxiedUrl(source.url) : source.url, true);
+      return;
+    }
+
+    // Reconexión automática silenciosa ante microcortes de Wi-Fi o caídas transitorias de un stream HLS en vivo
+    const isTransientHlsErr = (activeEngine === "exoplayer" || activeEngine === "hlsjs")
+      && source && (source.type === "hls" || source.type === "telefe-token")
+      && /^(NETWORK|TIMEOUT|BUFFER_TIMEOUT|HTTP_5|HLSJS_FATAL|NATIVE_ERR|SOURCE_ERROR)/i.test(String(code || ""));
+    if (isTransientHlsErr && (!source._silentReconnectAt || (Date.now() - source._silentReconnectAt) > 25_000)) {
+      source._silentReconnectAt = Date.now();
+      const retryIdx = currentIndex;
+      const retryGen = playGen;
+      hooks.onToast({ number: channel.number, name: channel.name, subtitle: "Reconectando señal..." });
+      clearTimeout(silentReconnectTimer);
+      silentReconnectTimer = setTimeout(() => {
+        if (retryGen !== playGen || currentIndex !== retryIdx) return;
+        commitChannelPlay(retryIdx);
+      }, 1200);
       return;
     }
 
@@ -1086,12 +1158,15 @@
   }
 
   function stopPlayback() {
+    playGen++;
     clearTimeout(surfTimer);
+    clearTimeout(silentReconnectTimer);
+    silentReconnectTimer = null;
     if (root.AndyTimeshift) root.AndyTimeshift.stopPolling();
+    activeEngine = "none";
     pauseYouTubeIfActive();
     clearWebMedia(false);
     setTransparentBackdrop(false);
-    activeEngine = "none";
   }
 
   function cycleAspectRatio() {

@@ -91,7 +91,69 @@
     }
   }
 
+  const GENRE_META = [
+    { id: "all", label: "Todos" },
+    { id: "favoritos", label: "★ Favoritos" },
+    { id: "aire", label: "Aire" },
+    { id: "noticias", label: "Noticias" },
+    { id: "deportes", label: "Deportes" },
+    { id: "musica", label: "Música" },
+    { id: "telenovelas", label: "Telenovelas" },
+    { id: "entretenimiento", label: "Entretenimiento" },
+    { id: "documentales", label: "Documentales" },
+    { id: "infantil", label: "Infantil" },
+    { id: "fe", label: "Fe" }
+  ];
+  let activeGenre = "all";
+
+  function normGenre(cat) {
+    return String(cat || "extra").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  }
+
+  function renderGenreBar() {
+    const bar = document.getElementById("genre-filter-bar");
+    if (!bar) return;
+    const favs = getFavorites();
+    const counts = { all: channels.length, favoritos: channels.filter(c => favs.includes(c.id)).length };
+    channels.forEach(c => {
+      const g = normGenre(c.category);
+      counts[g] = (counts[g] || 0) + 1;
+    });
+
+    if (activeGenre !== "all" && !counts[activeGenre]) activeGenre = "all";
+
+    const focusedGenre = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains("genre-pill")
+      ? document.activeElement.dataset.genre : null;
+
+    bar.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    GENRE_META.forEach(meta => {
+      const cnt = counts[meta.id] || 0;
+      if (meta.id !== "all" && cnt === 0) return;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "genre-pill" + (activeGenre === meta.id ? " active" : "");
+      btn.dataset.genre = meta.id;
+      btn.tabIndex = 0;
+      btn.innerHTML = `<span>${meta.label}</span><span class="genre-pill-count">${cnt}</span>`;
+      btn.addEventListener("click", () => {
+        activeGenre = meta.id;
+        renderGenreBar();
+        renderChannelsGrid();
+        const sameBtn = bar.querySelector(`.genre-pill[data-genre="${meta.id}"]`);
+        if (sameBtn) sameBtn.focus();
+      });
+      frag.appendChild(btn);
+    });
+    bar.appendChild(frag);
+    if (focusedGenre) {
+      const el = bar.querySelector(`.genre-pill[data-genre="${focusedGenre}"]`);
+      if (el) el.focus();
+    }
+  }
+
   function renderChannelsGrid() {
+    renderGenreBar();
     const container = document.getElementById("channels-container");
     if (!container) return;
     const activeId = document.activeElement ? document.activeElement.id : null;
@@ -99,7 +161,15 @@
 
     const favs = getFavorites();
     const lastId = getLastChannelId();
-    const ordered = channels.map((ch, index) => ({ ch, index })).sort((a, b) => {
+    const filtered = channels
+      .map((ch, index) => ({ ch, index }))
+      .filter(({ ch }) => {
+        if (activeGenre === "all") return true;
+        if (activeGenre === "favoritos") return favs.includes(ch.id);
+        return normGenre(ch.category) === activeGenre;
+      });
+    const ordered = filtered.sort((a, b) => {
+      if (activeGenre !== "all") return a.index - b.index;
       const af = favs.includes(a.ch.id) ? 0 : 1;
       const bf = favs.includes(b.ch.id) ? 0 : 1;
       return af !== bf ? af - bf : a.index - b.index;
