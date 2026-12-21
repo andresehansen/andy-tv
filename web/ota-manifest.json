@@ -1,9 +1,9 @@
 {
-  "webVersion": "3.2.0-202612211527",
+  "webVersion": "3.2.0-202612211858",
   "apkVersionCode": 320,
   "apkVersionName": "3.2.0",
   "apkUrl": "ANDY-TV-release.apk",
-  "generatedAt": "2026-12-21T15:27:04.179347+00:00",
+  "generatedAt": "2026-12-21T18:58:01.599520+00:00",
   "files": [
     "canal.html",
     "channels.js",
