@@ -537,13 +537,68 @@
     }
   }
 
-  function openGuideModal() {
-    const modal = document.getElementById("guide-modal");
-    const listEl = document.getElementById("guide-grid-body");
-    if (!modal || !listEl || !root.AndyEpg) return;
-    listEl.innerHTML = "";
+  let activeGuideGenre = "all";
+
+  function renderGuideGenreBar(favs) {
+    const bar = document.getElementById("guide-genre-bar");
+    if (!bar) return;
+    const counts = { all: channels.length, favs: 0 };
+    channels.forEach((ch) => {
+      if (favs.includes(ch.id)) counts.favs++;
+      const k = normGenreKey(ch.category);
+      counts[k] = (counts[k] || 0) + 1;
+    });
+    if (activeGuideGenre !== "all" && !counts[activeGuideGenre]) activeGuideGenre = "all";
+
+    bar.innerHTML = "";
     const frag = document.createDocumentFragment();
-    channels.forEach((ch, idx) => {
+    GENRE_FILTER_ORDER.forEach((key) => {
+      if (key !== "all" && !counts[key]) return;
+      const btn = document.createElement("button");
+      btn.className = "genre-pill" + (activeGuideGenre === key ? " active" : "");
+      btn.id = `guide-genre-pill-${key}`;
+      btn.dataset.genre = key;
+      btn.tabIndex = 0;
+      btn.innerHTML = `<span>${GENRE_LABELS[key]}</span><span class="genre-pill-count">${counts[key]}</span>`;
+      btn.addEventListener("click", () => {
+        if (activeGuideGenre === key) return;
+        activeGuideGenre = key;
+        renderGuideBody();
+        const sameBtn = document.getElementById(`guide-genre-pill-${key}`);
+        if (sameBtn) sameBtn.focus();
+      });
+      btn.addEventListener("focus", () => {
+        try { btn.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" }); } catch (e) {}
+      });
+      frag.appendChild(btn);
+    });
+    bar.appendChild(frag);
+  }
+
+  function renderGuideBody() {
+    const listEl = document.getElementById("guide-grid-body");
+    if (!listEl || !root.AndyEpg) return;
+    const favs = getFavorites();
+    renderGuideGenreBar(favs);
+    listEl.innerHTML = "";
+
+    const filtered = channels.map((ch, idx) => ({ ch, idx })).filter(({ ch }) => {
+      if (activeGuideGenre === "all") return true;
+      if (activeGuideGenre === "favs") return favs.includes(ch.id);
+      return normGenreKey(ch.category) === activeGuideGenre;
+    });
+
+    const frag = document.createDocumentFragment();
+    let lastGuideGenre = null;
+    filtered.forEach(({ ch, idx }) => {
+      const gk = normGenreKey(ch.category);
+      if (activeGuideGenre === "all" && gk !== lastGuideGenre) {
+        lastGuideGenre = gk;
+        const hdr = document.createElement("div");
+        hdr.className = "guide-genre-header";
+        hdr.textContent = GENRE_LABELS[gk] || "Otros";
+        frag.appendChild(hdr);
+      }
       const row = document.createElement("div");
       row.className = "guide-row";
       const slots = root.AndyEpg.getChannelDaySchedule(ch.id);
@@ -570,8 +625,17 @@
       frag.appendChild(row);
     });
     listEl.appendChild(frag);
+  }
+
+  function openGuideModal() {
+    const modal = document.getElementById("guide-modal");
+    const listEl = document.getElementById("guide-grid-body");
+    if (!modal || !listEl || !root.AndyEpg) return;
+    activeGuideGenre = activeGenre || "all";
+    renderGuideBody();
     modal.style.display = "flex";
-    const first = listEl.querySelector(".guide-channel-btn");
+    const activePill = document.querySelector("#guide-genre-bar .genre-pill.active");
+    const first = listEl.querySelector(".guide-channel-btn") || activePill;
     if (first) first.focus();
   }
 

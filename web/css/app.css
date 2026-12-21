@@ -101,7 +101,7 @@ header.app-header {
 .grid-scroll-wrapper { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 6px 6px 14px 6px; scrollbar-width: thin; scrollbar-color: #38bdf8 rgba(15, 23, 42, 0.4); }
 .channels-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 1020px) { .channels-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }
-.genre-filter-bar { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; flex-shrink: 0; scrollbar-width: none; }
+.genre-filter-bar { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding: 4px 2px 6px; min-height: 44px; flex-shrink: 0; scrollbar-width: none; }
 .genre-filter-bar::-webkit-scrollbar { display: none; }
 .genre-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; background: rgba(15, 23, 42, 0.85); border: 1.5px solid rgba(148, 163, 184, 0.28); color: #cbd5e1; font-size: 0.9rem; font-weight: 700; white-space: nowrap; cursor: pointer; outline: none; flex-shrink: 0; transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.12s ease; }
 .genre-pill.active { background: rgba(14, 116, 144, 0.45); border-color: #38bdf8; color: #ffffff; }
@@ -283,6 +283,9 @@ video#tv-video { object-fit: contain; }
 .modal-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px; }
 .modal-header h2 { font-size: 1.45rem; color: var(--accent-gold); }
 
+.guide-genre-bar { padding: 2px 2px 6px; border-bottom: 1px solid var(--border-subtle); }
+.guide-genre-header { display: flex; align-items: center; gap: 10px; padding: 8px 4px 4px; margin-top: 6px; border-bottom: 1px solid rgba(56, 189, 248, 0.28); font-size: 0.9rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent-sky); }
+.guide-genre-header:first-child { margin-top: 0; padding-top: 2px; }
 .guide-grid-body { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 6px; }
 .guide-row { display: flex; align-items: stretch; gap: 10px; }
 .guide-channel-btn { display: flex; align-items: center; gap: 10px; width: 210px; flex-shrink: 0; padding: 8px 12px; background: #172540; border: 2px solid var(--border-subtle); border-radius: 12px; color: #ffffff; font-weight: 800; cursor: pointer; outline: none; }

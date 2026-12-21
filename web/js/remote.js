@@ -63,9 +63,15 @@
       else if (key === "ArrowLeft" && cIdx - 1 >= 0) cards[cIdx - 1].focus();
       else if (key === "ArrowDown") cards[Math.min(cards.length - 1, cIdx + cols)].focus();
       else if (key === "ArrowUp") {
-        if (cIdx - cols >= 0) cards[cIdx - cols].focus();
-        else if (genreBtns.length) (genreBtns.find(b => b.classList.contains("active")) || genreBtns[0]).focus();
-        else if (headerBtns.length) headerBtns[0].focus();
+        if (cIdx - cols >= 0) {
+          cards[cIdx - cols].focus();
+        } else if (cIdx > 0 && cards[0].getBoundingClientRect().top + 10 < cards[cIdx].getBoundingClientRect().top) {
+          cards[0].focus();
+        } else if (genreBtns.length) {
+          (genreBtns.find(b => b.classList.contains("active")) || genreBtns[0]).focus();
+        } else if (headerBtns.length) {
+          headerBtns[0].focus();
+        }
       }
     } else if (gIdx >= 0) {
       if (key === "ArrowRight" && gIdx + 1 < genreBtns.length) genreBtns[gIdx + 1].focus();
@@ -135,6 +141,48 @@
     return false;
   }
 
+  function handleGuideModalArrows(key) {
+    const closeBtn = document.getElementById("btn-close-guide");
+    const pills = Array.from(document.querySelectorAll("#guide-genre-bar .genre-pill"));
+    const rows = Array.from(document.querySelectorAll("#guide-grid-body .guide-channel-btn"));
+    const active = document.activeElement;
+    const pIdx = pills.indexOf(active);
+    const rIdx = rows.indexOf(active);
+
+    if (active === closeBtn) {
+      if (key === "ArrowDown") {
+        if (pills.length) (pills.find(b => b.classList.contains("active")) || pills[0]).focus();
+        else if (rows.length) rows[0].focus();
+      }
+      return;
+    }
+    if (pIdx >= 0) {
+      if (key === "ArrowRight" && pIdx + 1 < pills.length) pills[pIdx + 1].focus();
+      else if (key === "ArrowLeft" && pIdx - 1 >= 0) pills[pIdx - 1].focus();
+      else if (key === "ArrowDown" && rows.length) rows[0].focus();
+      else if (key === "ArrowUp" && closeBtn) closeBtn.focus();
+      return;
+    }
+    if (rIdx >= 0) {
+      if (key === "ArrowDown" && rIdx + 1 < rows.length) {
+        rows[rIdx + 1].focus();
+        try { rows[rIdx + 1].scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {}
+      } else if (key === "ArrowUp") {
+        if (rIdx - 1 >= 0) {
+          rows[rIdx - 1].focus();
+          try { rows[rIdx - 1].scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {}
+        } else if (pills.length) {
+          (pills.find(b => b.classList.contains("active")) || pills[0]).focus();
+        } else if (closeBtn) {
+          closeBtn.focus();
+        }
+      }
+      return;
+    }
+    if (rows.length) rows[0].focus();
+    else if (pills.length) pills[0].focus();
+  }
+
   function onKeyDown(e) {
     const modal = deps.getOpenModal ? deps.getOpenModal() : null;
     const playerOpen = isPlayerOpen();
@@ -142,7 +190,13 @@
     if (e.key === "Escape" || (e.key === "Backspace" && document.activeElement.tagName !== "INPUT")) {
       if (handleBack()) { e.preventDefault(); return; }
     }
-    if (modal) return;
+    if (modal) {
+      if (modal.id === "guide-modal" && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+        e.preventDefault();
+        handleGuideModalArrows(e.key);
+      }
+      return;
+    }
 
     const isChUp = e.key === "ChannelUp" || e.key === "PageUp" || e.keyCode === 166 || e.keyCode === 427;
     const isChDown = e.key === "ChannelDown" || e.key === "PageDown" || e.keyCode === 167 || e.keyCode === 428;
