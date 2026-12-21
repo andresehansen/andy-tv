@@ -414,6 +414,10 @@
         events: {
           onReady: (ev) => {
             ytPlayerReady = true;
+            if (activeEngine !== "youtube") {
+              try { ev.target.mute(); ev.target.stopVideo(); } catch (e) {}
+              return;
+            }
             try {
               const ifr = ev.target.getIframe && ev.target.getIframe();
               if (ifr) {
@@ -425,9 +429,15 @@
               const st = ev.target.getPlayerState ? ev.target.getPlayerState() : -1;
               if (st === -1 || st === 5 || st === 2) ev.target.playVideo();
             } catch (e) {}
-            ytPlayingFallbackTimer = setTimeout(() => { revealYtHost(); hooks.onPlaying({ engine: "youtube" }); }, 900);
+            ytPlayingFallbackTimer = setTimeout(() => { if (activeEngine === "youtube") { revealYtHost(); hooks.onPlaying({ engine: "youtube" }); } }, 900);
           },
           onStateChange: (ev) => {
+            if (activeEngine !== "youtube") {
+              if (ev.data === 1 || ev.data === 3) {
+                try { ev.target.mute(); ev.target.stopVideo(); } catch (e) {}
+              }
+              return;
+            }
             if (ev.data === 1) {
               clearTimeout(ytPlayingFallbackTimer);
               ytQueueConsecutiveErrors = 0;
@@ -451,8 +461,8 @@
             } else if (ev.data === 0 && ytQueueActive) {
               // Fin de video en cola simulada -> avanzar automáticamente al siguiente sin UI de playlist
               advancePlaylistQueue(false);
-            } else if (ev.data === 5 && Date.now() < ytTuningGraceUntil) {
-              // Video quedó en CUED al zappear -> arrancar reproducción automáticamente
+            } else if ((ev.data === 5 || ev.data === 2) && Date.now() < ytTuningGraceUntil) {
+              // Video quedó en CUED o PAUSED al sintonizar (ej. Canal Rural) -> arrancar reproducción automáticamente
               try { ev.target.playVideo(); } catch (e) {}
             } else if ((ev.data === -1 || ev.data === 5) && (ytQueueActive || ytCurrentPlaylistId)) {
               maskYtHostBriefly();
@@ -639,16 +649,23 @@
     ytFallbackActive = false;
     if (ytPlayer && ytPlayerReady) {
       try {
-        // stopVideo libera el decodificador hardware de YouTube antes de iniciar ExoPlayer
+        // Silenciar y detener primero para evitar audio mezclado y liberar el decodificador hardware
+        if (typeof ytPlayer.mute === "function") ytPlayer.mute();
         if (typeof ytPlayer.stopVideo === "function") ytPlayer.stopVideo();
         else if (typeof ytPlayer.pauseVideo === "function") ytPlayer.pauseVideo();
       } catch (e) {}
+    } else if (ytPlayer) {
+      // Si el iframe de YouTube todavía estaba inicializando, destruirlo de inmediato para que no suene sobre ExoPlayer
+      try { if (typeof ytPlayer.destroy === "function") ytPlayer.destroy(); } catch (e) {}
+      ytPlayer = null;
+      ytPlayerReady = false;
+      if (host) host.innerHTML = "";
     }
     if (host) {
       host.style.opacity = "1";
       host.style.display = "none";
     }
-    // Liberar ~80-150 MB de RAM del iframe de YouTube tras 60s viendo canales HLS o en el menú principal
+    // Liberar ~80-150 MB de RAM del iframe de YouTube tras 25s viendo canales HLS o en el menú principal
     clearTimeout(ytIdleDestroyTimer);
     if (ytPlayer) {
       ytIdleDestroyTimer = setTimeout(() => {
@@ -658,7 +675,7 @@
         ytPlayerReady = false;
         const h = getYtHostEl();
         if (h) h.innerHTML = "";
-      }, 60_000);
+      }, 25_000);
     }
   }
 

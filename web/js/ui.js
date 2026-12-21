@@ -63,10 +63,16 @@
 
   function refreshVisibleEpg() {
     if (!root.AndyEpg) return;
-    channels.forEach((ch, idx) => {
-      const epg = root.AndyEpg.getChannelEpg(ch.id);
-      const card = document.getElementById(`card-channel-${idx}`);
-      if (card) {
+    const vp = document.getElementById("view-player");
+    const inPlayer = !!(vp && vp.style.display === "flex");
+    const overlay = document.getElementById("player-overlay");
+    const menuVisible = inPlayer && overlay && !overlay.classList.contains("hidden") && !overlay.classList.contains("osd-only");
+
+    if (!inPlayer) {
+      channels.forEach((ch, idx) => {
+        const card = document.getElementById(`card-channel-${idx}`);
+        if (!card) return;
+        const epg = root.AndyEpg.getChannelEpg(ch.id);
         const t = card.querySelector(".epg-now-title");
         const tm = card.querySelector(".epg-time-pill");
         const b = card.querySelector(".card-epg-fill");
@@ -75,20 +81,79 @@
         if (tm) tm.textContent = epg.now.end ? `${epg.now.start} - ${epg.now.end}` : epg.now.start;
         if (b) b.style.width = `${epg.now.progress}%`;
         if (nx) nx.textContent = epg.next.start ? `Luego: ${epg.next.title} (${epg.next.start})` : `Luego: ${epg.next.title}`;
+      });
+    } else {
+      if (menuVisible) {
+        channels.forEach((ch) => {
+          const barBtn = document.getElementById(`btn-bar-${ch.id}`);
+          if (!barBtn) return;
+          const epg = root.AndyEpg.getChannelEpg(ch.id);
+          const sub = barBtn.querySelector(".mini-prog-title");
+          const fill = barBtn.querySelector(".mini-prog-fill");
+          if (sub) sub.textContent = epg.now.title;
+          if (fill) fill.style.width = `${epg.now.progress}%`;
+        });
       }
-      const barBtn = document.getElementById(`btn-bar-${ch.id}`);
-      if (barBtn) {
-        const sub = barBtn.querySelector(".mini-prog-title");
-        const fill = barBtn.querySelector(".mini-prog-fill");
-        if (sub) sub.textContent = epg.now.title;
-        if (fill) fill.style.width = `${epg.now.progress}%`;
-      }
-    });
-
-    const vp = document.getElementById("view-player");
-    if (vp && vp.style.display === "flex") {
       updateOsdForChannel(previewedChannelId ? channels.find(c => c.id === previewedChannelId) : root.AndyPlayer.getCurrentChannel());
     }
+  }
+
+  let activeGenre = "all";
+  const GENRE_FILTER_ORDER = ["all", "favs", "aire", "noticias", "deportes", "musica", "telenovelas", "entretenimiento", "documentales", "infantil", "fe", "extra"];
+  const GENRE_LABELS = {
+    all: "Todos",
+    favs: "★ Favoritos",
+    aire: "Aire",
+    noticias: "Noticias",
+    deportes: "Deportes",
+    musica: "Música",
+    telenovelas: "Telenovelas",
+    entretenimiento: "Entretenimiento",
+    documentales: "Documentales",
+    infantil: "Infantil",
+    fe: "Fe",
+    extra: "Otros"
+  };
+
+  function normGenreKey(cat) {
+    const k = String(cat || "extra").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    return GENRE_LABELS[k] ? k : "extra";
+  }
+
+  function renderGenreBar(favs) {
+    const bar = document.getElementById("genre-filter-bar");
+    if (!bar) return;
+    const counts = { all: channels.length, favs: 0 };
+    channels.forEach((ch) => {
+      if (favs.includes(ch.id)) counts.favs++;
+      const k = normGenreKey(ch.category);
+      counts[k] = (counts[k] || 0) + 1;
+    });
+    if (activeGenre !== "all" && !counts[activeGenre]) activeGenre = "all";
+
+    bar.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    GENRE_FILTER_ORDER.forEach((key) => {
+      if (key !== "all" && !counts[key]) return;
+      const btn = document.createElement("button");
+      btn.className = "genre-pill" + (activeGenre === key ? " active" : "");
+      btn.id = `genre-pill-${key}`;
+      btn.dataset.genre = key;
+      btn.tabIndex = 0;
+      btn.innerHTML = `<span>${GENRE_LABELS[key]}</span><span class="genre-pill-count">${counts[key]}</span>`;
+      btn.addEventListener("click", () => {
+        if (activeGenre === key) return;
+        activeGenre = key;
+        renderChannelsGrid();
+        const sameBtn = document.getElementById(`genre-pill-${key}`);
+        if (sameBtn) sameBtn.focus();
+      });
+      btn.addEventListener("focus", () => {
+        try { btn.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" }); } catch (e) {}
+      });
+      frag.appendChild(btn);
+    });
+    bar.appendChild(frag);
   }
 
   function renderChannelsGrid() {
@@ -99,14 +164,41 @@
 
     const favs = getFavorites();
     const lastId = getLastChannelId();
-    const ordered = channels.map((ch, index) => ({ ch, index })).sort((a, b) => {
-      const af = favs.includes(a.ch.id) ? 0 : 1;
-      const bf = favs.includes(b.ch.id) ? 0 : 1;
-      return af !== bf ? af - bf : a.index - b.index;
+    renderGenreBar(favs);
+
+    const filtered = channels.map((ch, index) => ({ ch, index })).filter(({ ch }) => {
+      if (activeGenre === "all") return true;
+      if (activeGenre === "favs") return favs.includes(ch.id);
+      return normGenreKey(ch.category) === activeGenre;
+    });
+
+    const ordered = filtered.sort((a, b) => {
+      if (activeGenre === "all") {
+        const af = favs.includes(a.ch.id) ? 0 : 1;
+        const bf = favs.includes(b.ch.id) ? 0 : 1;
+        return af !== bf ? af - bf : a.index - b.index;
+      }
+      return a.index - b.index;
+    });
+
+    const sectionCounts = {};
+    ordered.forEach(({ ch }) => {
+      const key = (activeGenre === "all" && favs.includes(ch.id)) ? "favs" : normGenreKey(ch.category);
+      sectionCounts[key] = (sectionCounts[key] || 0) + 1;
     });
 
     const frag = document.createDocumentFragment();
+    let lastSectionKey = null;
     ordered.forEach(({ ch, index }) => {
+      const sectionKey = (activeGenre === "all" && favs.includes(ch.id)) ? "favs" : normGenreKey(ch.category);
+      if (activeGenre === "all" && sectionKey !== lastSectionKey) {
+        lastSectionKey = sectionKey;
+        const header = document.createElement("div");
+        header.className = "genre-section-header";
+        header.innerHTML = `<span class="genre-section-title">${GENRE_LABELS[sectionKey] || "Otros"}</span><span class="genre-section-count">${sectionCounts[sectionKey] || 0}</span>`;
+        frag.appendChild(header);
+      }
+
       const card = document.createElement("div");
       card.className = "channel-card";
       card.id = `card-channel-${index}`;
@@ -226,8 +318,16 @@
     if (!bar) return;
     bar.innerHTML = "";
     const frag = document.createDocumentFragment();
-
+    let lastMiniGenre = null;
     channels.forEach((ch, index) => {
+      const gk = normGenreKey(ch.category);
+      if (gk !== lastMiniGenre) {
+        lastMiniGenre = gk;
+        const div = document.createElement("div");
+        div.className = "mini-genre-divider";
+        div.textContent = GENRE_LABELS[gk] || "Otros";
+        frag.appendChild(div);
+      }
       const epg = root.AndyEpg ? root.AndyEpg.getChannelEpg(ch.id) : { now: { title: "En vivo", progress: 50 } };
       const btn = document.createElement("button");
       btn.className = "btn-bar-channel";

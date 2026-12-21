@@ -4,9 +4,11 @@
 }
 -keepattributes *Annotation*
 
-# Mantener Media3 ExoPlayer & HLS
+# Mantener Media3 ExoPlayer, HLS y decodificador FFmpeg
 -keep class androidx.media3.** { *; }
+-keep class org.jellyfin.media3.** { *; }
 -dontwarn androidx.media3.**
+-dontwarn org.jellyfin.media3.**
 
 # OkHttp
 -dontwarn okhttp3.**
