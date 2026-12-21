@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T14:11:36.252611+00:00",
+  "generatedAt": "2026-12-21T17:43:23.913182+00:00",
   "channels": {
     "telefe": {
       "status": "alive"
@@ -14,8 +14,7 @@
       "status": "alive"
     },
     "tvpublica": {
-      "status": "alive",
-      "liveYtVideoId": "rL9J86qpO8Q"
+      "status": "alive"
     },
     "canalrural": {
       "status": "alive"
