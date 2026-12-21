@@ -442,12 +442,12 @@
               if (ytNeedsLiveSnap && !ytQueueActive && !ytCurrentPlaylistId) {
                 ytNeedsLiveSnap = false;
                 requestYtHdQuality(ev.target);
-                // Si el vivo arrancó en la placa/logo inicial (t≈0) o atrasado >25s, saltar directo al borde en vivo
+                // Solo saltar al borde en vivo si arrancó realmente atrasado (>3 min) o en placa vieja, sin interrumpir vivos normales
                 try {
                   const dur = Number(ev.target.getDuration && ev.target.getDuration()) || 0;
                   const cur = Number(ev.target.getCurrentTime && ev.target.getCurrentTime()) || 0;
-                  if (dur > 30 && (dur - cur) > 25 && typeof ev.target.seekTo === "function") {
-                    ev.target.seekTo(Math.max(0, dur - 1), true);
+                  if (dur > 240 && (dur - cur) > 180 && typeof ev.target.seekTo === "function") {
+                    ev.target.seekTo(Math.max(0, dur - 2), true);
                   }
                 } catch (e) {}
               }
