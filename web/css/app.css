@@ -101,6 +101,10 @@ header.app-header {
 .grid-scroll-wrapper { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 6px 6px 14px 6px; scrollbar-width: thin; scrollbar-color: #38bdf8 rgba(15, 23, 42, 0.4); }
 .channels-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 1020px) { .channels-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }
+.genre-section-header { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin: 14px 2px 2px; padding-bottom: 6px; border-bottom: 1px solid rgba(56, 189, 248, 0.25); }
+.genre-section-header:first-child { margin-top: 2px; }
+.genre-section-title { font-size: 1.05rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #38bdf8; }
+.genre-section-count { font-size: 0.78rem; font-weight: 700; color: #94a3b8; background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 999px; padding: 1px 8px; }
 
 .channel-card {
   position: relative;
@@ -200,6 +204,8 @@ video#tv-video { object-fit: contain; }
 .overlay-middle { position: absolute; top: 18px; bottom: 146px; left: 22px; width: 236px; display: flex; flex-direction: column; pointer-events: auto; transition: opacity 0.16s ease; }
 .channel-menu-label { font-size: 0.76rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; color: var(--accent-sky); margin-bottom: 6px; text-shadow: 0 1px 4px rgba(0,0,0,0.9); }
 .channel-selector-bar { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; scrollbar-color: rgba(56, 189, 248, 0.4) transparent; }
+.mini-genre-divider { flex-shrink: 0; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #38bdf8; padding: 8px 6px 2px; margin-top: 4px; border-bottom: 1px solid rgba(56, 189, 248, 0.22); }
+.mini-genre-divider:first-child { margin-top: 0; padding-top: 2px; }
 
 .btn-bar-channel { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 9px; background: rgba(8, 13, 24, 0.78); border: 1.5px solid rgba(148, 163, 184, 0.22); border-left: 4px solid var(--ch-accent, #38bdf8); border-radius: 11px; color: #f8fafc; text-align: left; cursor: pointer; outline: none; contain: layout style; transition: transform 0.12s ease, border-color 0.12s ease, background-color 0.12s ease; }
 .btn-bar-channel:focus, .btn-bar-channel:hover { border-color: var(--accent-gold); background: rgba(23, 37, 64, 0.94); transform: translateX(4px); }

@@ -291,14 +291,16 @@ public class MainActivity extends AppCompatActivity {
                 .setExceedRendererCapabilitiesIfNecessary(false)
                 .build());
 
-        // Buffer ágil para HLS directo (12s/35s: menor RAM y zapping más rápido)
+        // Buffer ágil y acotado para evitar OutOfMemoryError en TVs con heap limitado (tope 24 MB)
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
                 .setBufferDurationsMs(
-                        12_000, // minBufferMs
-                        35_000, // maxBufferMs
+                        10_000, // minBufferMs
+                        25_000, // maxBufferMs
                         1_500,  // bufferForPlaybackMs
                         3_000   // bufferForPlaybackAfterRebufferMs
                 )
+                .setTargetBufferBytes(24 * 1024 * 1024)
+                .setPrioritizeTimeOverSizeThresholds(false)
                 .build();
 
         AudioAttributes audioAttributes = new AudioAttributes.Builder()
@@ -1159,6 +1161,18 @@ public class MainActivity extends AppCompatActivity {
             exoPlayer.setPlayWhenReady(false);
         }
         if (webView != null) webView.onPause();
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_UI_HIDDEN || level >= TRIM_MEMORY_MODERATE) {
+            runOnUiThread(() -> {
+                if (webView != null) {
+                    try { webView.clearCache(false); } catch (Throwable ignored) {}
+                }
+            });
+        }
     }
 
     @Override

@@ -91,6 +91,25 @@
     }
   }
 
+  const GENRE_LABELS = {
+    favs: "★ Favoritos",
+    aire: "Aire",
+    noticias: "Noticias",
+    deportes: "Deportes",
+    musica: "Música",
+    telenovelas: "Telenovelas",
+    entretenimiento: "Entretenimiento",
+    documentales: "Documentales",
+    infantil: "Infantil",
+    fe: "Fe",
+    extra: "Otros"
+  };
+
+  function normGenreKey(cat) {
+    const k = String(cat || "extra").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    return GENRE_LABELS[k] ? k : "extra";
+  }
+
   function renderChannelsGrid() {
     const container = document.getElementById("channels-container");
     if (!container) return;
@@ -105,8 +124,25 @@
       return af !== bf ? af - bf : a.index - b.index;
     });
 
+    // Agrupar visualmente por género (con Favoritos primero si hay)
+    const sectionCounts = {};
+    ordered.forEach(({ ch }) => {
+      const key = favs.includes(ch.id) ? "favs" : normGenreKey(ch.category);
+      sectionCounts[key] = (sectionCounts[key] || 0) + 1;
+    });
+
     const frag = document.createDocumentFragment();
+    let lastSectionKey = null;
     ordered.forEach(({ ch, index }) => {
+      const sectionKey = favs.includes(ch.id) ? "favs" : normGenreKey(ch.category);
+      if (sectionKey !== lastSectionKey) {
+        lastSectionKey = sectionKey;
+        const header = document.createElement("div");
+        header.className = "genre-section-header";
+        header.innerHTML = `<span class="genre-section-title">${GENRE_LABELS[sectionKey] || "Otros"}</span><span class="genre-section-count">${sectionCounts[sectionKey] || 0}</span>`;
+        frag.appendChild(header);
+      }
+
       const card = document.createElement("div");
       card.className = "channel-card";
       card.id = `card-channel-${index}`;
@@ -226,8 +262,16 @@
     if (!bar) return;
     bar.innerHTML = "";
     const frag = document.createDocumentFragment();
-
+    let lastMiniGenre = null;
     channels.forEach((ch, index) => {
+      const gk = normGenreKey(ch.category);
+      if (gk !== lastMiniGenre) {
+        lastMiniGenre = gk;
+        const div = document.createElement("div");
+        div.className = "mini-genre-divider";
+        div.textContent = GENRE_LABELS[gk] || "Otros";
+        frag.appendChild(div);
+      }
       const epg = root.AndyEpg ? root.AndyEpg.getChannelEpg(ch.id) : { now: { title: "En vivo", progress: 50 } };
       const btn = document.createElement("button");
       btn.className = "btn-bar-channel";
