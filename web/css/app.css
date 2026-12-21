@@ -101,6 +101,13 @@ header.app-header {
 .grid-scroll-wrapper { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 6px 6px 14px 6px; scrollbar-width: thin; scrollbar-color: #38bdf8 rgba(15, 23, 42, 0.4); }
 .channels-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 1020px) { .channels-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }
+.genre-filter-bar { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; flex-shrink: 0; scrollbar-width: none; }
+.genre-filter-bar::-webkit-scrollbar { display: none; }
+.genre-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; background: rgba(15, 23, 42, 0.85); border: 1.5px solid rgba(148, 163, 184, 0.28); color: #cbd5e1; font-size: 0.9rem; font-weight: 700; white-space: nowrap; cursor: pointer; outline: none; flex-shrink: 0; transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.12s ease; }
+.genre-pill.active { background: rgba(14, 116, 144, 0.45); border-color: #38bdf8; color: #ffffff; }
+.genre-pill:focus, .genre-pill:hover { border-color: var(--accent-gold); background: rgba(30, 58, 138, 0.85); color: #ffffff; transform: translateY(-1px); }
+.genre-pill-count { font-size: 0.74rem; font-weight: 800; color: #94a3b8; background: rgba(2, 6, 23, 0.55); border-radius: 999px; padding: 1px 6px; }
+.genre-pill.active .genre-pill-count { color: #e0f2fe; }
 .genre-section-header { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin: 14px 2px 2px; padding-bottom: 6px; border-bottom: 1px solid rgba(56, 189, 248, 0.25); }
 .genre-section-header:first-child { margin-top: 2px; }
 .genre-section-title { font-size: 1.05rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #38bdf8; }

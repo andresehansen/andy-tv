@@ -47,6 +47,7 @@ import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -285,10 +286,11 @@ public class MainActivity extends AppCompatActivity {
         defaultMediaSourceFactory = new DefaultMediaSourceFactory(this)
                 .setDataSourceFactory(okHttpDataSourceFactory);
 
-        // TrackSelector estándar de Media3 (subida rápida y ágil a 1080p, igual que AndyTV Plus 2)
+        // TrackSelector estándar de Media3 (permite decodificar MP2/AC-3/EAC-3 vía FFmpeg sin descartar audio)
         trackSelector = new DefaultTrackSelector(this);
         trackSelector.setParameters(trackSelector.buildUponParameters()
                 .setExceedRendererCapabilitiesIfNecessary(false)
+                .setExceedAudioConstraintsIfNecessary(true)
                 .build());
 
         // Buffer ágil y acotado para evitar OutOfMemoryError en TVs con heap limitado (tope 24 MB)
@@ -308,9 +310,13 @@ public class MainActivity extends AppCompatActivity {
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build();
 
+        // Habilitar decodificador FFmpeg para audio MP2 / AC-3 / E-AC-3 / AAC-LATM (DAZN F1, ESPN, relays DVB)
+        DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
+
         // handleAudioFocus = false: evita que Chromium WebView (YouTube) y ExoPlayer compitan por
         // AudioFocus dentro de la misma app y auto-pausen el canal al zappear de YouTube -> HLS.
-        exoPlayer = new ExoPlayer.Builder(this)
+        exoPlayer = new ExoPlayer.Builder(this, renderersFactory)
                 .setTrackSelector(trackSelector)
                 .setMediaSourceFactory(defaultMediaSourceFactory)
                 .setLoadControl(loadControl)

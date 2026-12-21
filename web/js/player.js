@@ -69,7 +69,7 @@
   let currentAspectIndex = 0;
   let currentLoudnessMb = 0;
   let currentMaxHeight = 0;
-  let currentYtBrightness = 100; // Normal (sin CSS filter) por defecto para conservar overlay hardware HD en Android TV
+  let currentYtBrightness = 112; // Compensación sutil para igualar brillo de YouTube WebView con ExoPlayer hardware
   let lastStreamInfo = {};
 
   let hooks = {
@@ -425,6 +425,13 @@
               const st = ev.target.getPlayerState ? ev.target.getPlayerState() : -1;
               if (st === -1 || st === 5 || st === 2) ev.target.playVideo();
             } catch (e) {}
+            ytAutoPlayTimer = setTimeout(() => {
+              if (activeEngine !== "youtube" || !ytPlayer || !ytPlayerReady) return;
+              try {
+                const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+                if (st === -1 || st === 2 || st === 5) ytPlayer.playVideo();
+              } catch (e) {}
+            }, 700);
             ytPlayingFallbackTimer = setTimeout(() => { revealYtHost(); hooks.onPlaying({ engine: "youtube" }); }, 900);
           },
           onStateChange: (ev) => {
@@ -435,6 +442,14 @@
               if (ytNeedsLiveSnap && !ytQueueActive && !ytCurrentPlaylistId) {
                 ytNeedsLiveSnap = false;
                 requestYtHdQuality(ev.target);
+                // Si el vivo arrancó en la placa/logo inicial (t≈0) o atrasado >25s, saltar directo al borde en vivo
+                try {
+                  const dur = Number(ev.target.getDuration && ev.target.getDuration()) || 0;
+                  const cur = Number(ev.target.getCurrentTime && ev.target.getCurrentTime()) || 0;
+                  if (dur > 30 && (dur - cur) > 25 && typeof ev.target.seekTo === "function") {
+                    ev.target.seekTo(Math.max(0, dur - 1), true);
+                  }
+                } catch (e) {}
               }
               revealYtHost();
               hooks.onPlaying({ engine: "youtube" });
@@ -1140,7 +1155,7 @@
       if (!isNaN(l)) setLoudnessGain(l);
       const q = parseInt(localStorage.getItem(STORAGE_MAX_HEIGHT) || "0", 10);
       if (!isNaN(q)) setMaxVideoHeight(q);
-      const b = parseInt(localStorage.getItem(STORAGE_YT_BRIGHTNESS) || "100", 10);
+      const b = parseInt(localStorage.getItem(STORAGE_YT_BRIGHTNESS) || "112", 10);
       if (!isNaN(b) && b >= 100 && b <= 150) currentYtBrightness = b;
       applyYtBrightnessFilter();
     } catch (e) {}
