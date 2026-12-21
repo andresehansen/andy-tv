@@ -81,8 +81,8 @@ import okhttp3.Response;
 public class MainActivity extends AppCompatActivity {
 
     private static final String TAG = "ANDY-TV";
-    private static final long FIRST_FRAME_WATCHDOG_MS = 6500L;
-    private static final long BUFFERING_WATCHDOG_MS = 10000L;
+    private static final long FIRST_FRAME_WATCHDOG_MS = 10500L;
+    private static final long BUFFERING_WATCHDOG_MS = 12000L;
     private static final long STATE_POLL_ACTIVE_MS = 1000L;
     private static final long STATE_POLL_IDLE_MS = 2500L;
 
@@ -286,9 +286,10 @@ public class MainActivity extends AppCompatActivity {
         defaultMediaSourceFactory = new DefaultMediaSourceFactory(this)
                 .setDataSourceFactory(okHttpDataSourceFactory);
 
-        // TrackSelector estándar de Media3 (permite decodificar MP2/AC-3/EAC-3 vía FFmpeg sin descartar audio)
+        // TrackSelector estándar de Media3: desactiva subtítulos/CC por defecto y permite audio MP2/AC-3/EAC-3 vía FFmpeg
         trackSelector = new DefaultTrackSelector(this);
         trackSelector.setParameters(trackSelector.buildUponParameters()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                 .setExceedRendererCapabilitiesIfNecessary(false)
                 .setExceedAudioConstraintsIfNecessary(true)
                 .build());
@@ -310,9 +311,10 @@ public class MainActivity extends AppCompatActivity {
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build();
 
-        // Habilitar decodificador FFmpeg para audio MP2 / AC-3 / E-AC-3 / AAC-LATM (DAZN F1, ESPN, relays DVB)
+        // Preferir extensión FFmpeg para audio (MP2/AC-3/E-AC-3/AAC-LATM en DAZN F1 y relays DVB);
+        // el video sigue 100% decodificado por hardware (MediaCodec).
         DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
-                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER);
 
         // handleAudioFocus = false: evita que Chromium WebView (YouTube) y ExoPlayer compitan por
         // AudioFocus dentro de la misma app y auto-pausen el canal al zappear de YouTube -> HLS.
@@ -1167,18 +1169,6 @@ public class MainActivity extends AppCompatActivity {
             exoPlayer.setPlayWhenReady(false);
         }
         if (webView != null) webView.onPause();
-    }
-
-    @Override
-    public void onTrimMemory(int level) {
-        super.onTrimMemory(level);
-        if (level >= TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_UI_HIDDEN || level >= TRIM_MEMORY_MODERATE) {
-            runOnUiThread(() -> {
-                if (webView != null) {
-                    try { webView.clearCache(false); } catch (Throwable ignored) {}
-                }
-            });
-        }
     }
 
     @Override

@@ -442,14 +442,19 @@
               if (ytNeedsLiveSnap && !ytQueueActive && !ytCurrentPlaylistId) {
                 ytNeedsLiveSnap = false;
                 requestYtHdQuality(ev.target);
-                // Solo saltar al borde en vivo si arrancó realmente atrasado (>3 min) o en placa vieja, sin interrumpir vivos normales
-                try {
-                  const dur = Number(ev.target.getDuration && ev.target.getDuration()) || 0;
-                  const cur = Number(ev.target.getCurrentTime && ev.target.getCurrentTime()) || 0;
-                  if (dur > 240 && (dur - cur) > 180 && typeof ev.target.seekTo === "function") {
-                    ev.target.seekTo(Math.max(0, dur - 2), true);
-                  }
-                } catch (e) {}
+                // Chequear 1.8s después (cuando YouTube ya pobló getDuration()) si el vivo arrancó atrasado >3 min (ej. Canal 9 a las 6:18 AM)
+                const snapPlayer = ev.target;
+                const snapVid = ytCurrentVideoId;
+                setTimeout(() => {
+                  if (activeEngine !== "youtube" || ytCurrentVideoId !== snapVid || ytQueueActive || ytCurrentPlaylistId) return;
+                  try {
+                    const dur = Number(snapPlayer.getDuration && snapPlayer.getDuration()) || 0;
+                    const cur = Number(snapPlayer.getCurrentTime && snapPlayer.getCurrentTime()) || 0;
+                    if (dur > 240 && (dur - cur) > 180 && typeof snapPlayer.seekTo === "function") {
+                      snapPlayer.seekTo(Math.max(0, dur - 2), true);
+                    }
+                  } catch (e) {}
+                }, 1800);
               }
               revealYtHost();
               hooks.onPlaying({ engine: "youtube" });
@@ -466,8 +471,8 @@
             } else if (ev.data === 0 && ytQueueActive) {
               // Fin de video en cola simulada -> avanzar automáticamente al siguiente sin UI de playlist
               advancePlaylistQueue(false);
-            } else if (ev.data === 5 && Date.now() < ytTuningGraceUntil) {
-              // Video quedó en CUED al zappear -> arrancar reproducción automáticamente
+            } else if ((ev.data === 5 || ev.data === 2) && Date.now() < ytTuningGraceUntil) {
+              // Video quedó en CUED o PAUSED al sintonizar (ej. Canal Rural) -> arrancar reproducción automáticamente
               try { ev.target.playVideo(); } catch (e) {}
             } else if ((ev.data === -1 || ev.data === 5) && (ytQueueActive || ytCurrentPlaylistId)) {
               maskYtHostBriefly();
