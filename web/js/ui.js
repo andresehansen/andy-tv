@@ -63,10 +63,16 @@
 
   function refreshVisibleEpg() {
     if (!root.AndyEpg) return;
-    channels.forEach((ch, idx) => {
-      const epg = root.AndyEpg.getChannelEpg(ch.id);
-      const card = document.getElementById(`card-channel-${idx}`);
-      if (card) {
+    const vp = document.getElementById("view-player");
+    const inPlayer = !!(vp && vp.style.display === "flex");
+    const overlay = document.getElementById("player-overlay");
+    const menuVisible = inPlayer && overlay && !overlay.classList.contains("hidden") && !overlay.classList.contains("osd-only");
+
+    if (!inPlayer) {
+      channels.forEach((ch, idx) => {
+        const card = document.getElementById(`card-channel-${idx}`);
+        if (!card) return;
+        const epg = root.AndyEpg.getChannelEpg(ch.id);
         const t = card.querySelector(".epg-now-title");
         const tm = card.querySelector(".epg-time-pill");
         const b = card.querySelector(".card-epg-fill");
@@ -75,18 +81,19 @@
         if (tm) tm.textContent = epg.now.end ? `${epg.now.start} - ${epg.now.end}` : epg.now.start;
         if (b) b.style.width = `${epg.now.progress}%`;
         if (nx) nx.textContent = epg.next.start ? `Luego: ${epg.next.title} (${epg.next.start})` : `Luego: ${epg.next.title}`;
+      });
+    } else {
+      if (menuVisible) {
+        channels.forEach((ch) => {
+          const barBtn = document.getElementById(`btn-bar-${ch.id}`);
+          if (!barBtn) return;
+          const epg = root.AndyEpg.getChannelEpg(ch.id);
+          const sub = barBtn.querySelector(".mini-prog-title");
+          const fill = barBtn.querySelector(".mini-prog-fill");
+          if (sub) sub.textContent = epg.now.title;
+          if (fill) fill.style.width = `${epg.now.progress}%`;
+        });
       }
-      const barBtn = document.getElementById(`btn-bar-${ch.id}`);
-      if (barBtn) {
-        const sub = barBtn.querySelector(".mini-prog-title");
-        const fill = barBtn.querySelector(".mini-prog-fill");
-        if (sub) sub.textContent = epg.now.title;
-        if (fill) fill.style.width = `${epg.now.progress}%`;
-      }
-    });
-
-    const vp = document.getElementById("view-player");
-    if (vp && vp.style.display === "flex") {
       updateOsdForChannel(previewedChannelId ? channels.find(c => c.id === previewedChannelId) : root.AndyPlayer.getCurrentChannel());
     }
   }

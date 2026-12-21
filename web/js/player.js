@@ -69,7 +69,7 @@
   let currentAspectIndex = 0;
   let currentLoudnessMb = 0;
   let currentMaxHeight = 0;
-  let currentYtBrightness = 112; // Compensación sutil para igualar brillo de YouTube WebView con ExoPlayer hardware
+  let currentYtBrightness = 100; // Normal (sin CSS filter) por defecto para conservar overlay hardware HD en Android TV
   let lastStreamInfo = {};
 
   let hooks = {
@@ -1155,7 +1155,7 @@
       if (!isNaN(l)) setLoudnessGain(l);
       const q = parseInt(localStorage.getItem(STORAGE_MAX_HEIGHT) || "0", 10);
       if (!isNaN(q)) setMaxVideoHeight(q);
-      const b = parseInt(localStorage.getItem(STORAGE_YT_BRIGHTNESS) || "112", 10);
+      const b = parseInt(localStorage.getItem(STORAGE_YT_BRIGHTNESS) || "100", 10);
       if (!isNaN(b) && b >= 100 && b <= 150) currentYtBrightness = b;
       applyYtBrightnessFilter();
     } catch (e) {}
