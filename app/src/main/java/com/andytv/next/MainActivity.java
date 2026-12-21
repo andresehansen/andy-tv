@@ -47,7 +47,6 @@ import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
-import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -81,8 +80,8 @@ import okhttp3.Response;
 public class MainActivity extends AppCompatActivity {
 
     private static final String TAG = "ANDY-TV";
-    private static final long FIRST_FRAME_WATCHDOG_MS = 10500L;
-    private static final long BUFFERING_WATCHDOG_MS = 12000L;
+    private static final long FIRST_FRAME_WATCHDOG_MS = 6500L;
+    private static final long BUFFERING_WATCHDOG_MS = 10000L;
     private static final long STATE_POLL_ACTIVE_MS = 1000L;
     private static final long STATE_POLL_IDLE_MS = 2500L;
 
@@ -286,24 +285,20 @@ public class MainActivity extends AppCompatActivity {
         defaultMediaSourceFactory = new DefaultMediaSourceFactory(this)
                 .setDataSourceFactory(okHttpDataSourceFactory);
 
-        // TrackSelector estándar de Media3: desactiva subtítulos/CC por defecto y permite audio MP2/AC-3/EAC-3 vía FFmpeg
+        // TrackSelector estándar de Media3 (subida rápida y ágil a 1080p, igual que AndyTV Plus 2)
         trackSelector = new DefaultTrackSelector(this);
         trackSelector.setParameters(trackSelector.buildUponParameters()
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                 .setExceedRendererCapabilitiesIfNecessary(false)
-                .setExceedAudioConstraintsIfNecessary(true)
                 .build());
 
-        // Buffer ágil y acotado para evitar OutOfMemoryError en TVs con heap limitado (tope 24 MB)
+        // Buffer ágil para HLS directo (12s/35s: menor RAM y zapping más rápido)
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
                 .setBufferDurationsMs(
-                        10_000, // minBufferMs
-                        25_000, // maxBufferMs
+                        12_000, // minBufferMs
+                        35_000, // maxBufferMs
                         1_500,  // bufferForPlaybackMs
                         3_000   // bufferForPlaybackAfterRebufferMs
                 )
-                .setTargetBufferBytes(24 * 1024 * 1024)
-                .setPrioritizeTimeOverSizeThresholds(false)
                 .build();
 
         AudioAttributes audioAttributes = new AudioAttributes.Builder()
@@ -311,14 +306,9 @@ public class MainActivity extends AppCompatActivity {
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build();
 
-        // Preferir extensión FFmpeg para audio (MP2/AC-3/E-AC-3/AAC-LATM en DAZN F1 y relays DVB);
-        // el video sigue 100% decodificado por hardware (MediaCodec).
-        DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
-                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER);
-
         // handleAudioFocus = false: evita que Chromium WebView (YouTube) y ExoPlayer compitan por
         // AudioFocus dentro de la misma app y auto-pausen el canal al zappear de YouTube -> HLS.
-        exoPlayer = new ExoPlayer.Builder(this, renderersFactory)
+        exoPlayer = new ExoPlayer.Builder(this)
                 .setTrackSelector(trackSelector)
                 .setMediaSourceFactory(defaultMediaSourceFactory)
                 .setLoadControl(loadControl)

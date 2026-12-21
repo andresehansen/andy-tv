@@ -425,13 +425,6 @@
               const st = ev.target.getPlayerState ? ev.target.getPlayerState() : -1;
               if (st === -1 || st === 5 || st === 2) ev.target.playVideo();
             } catch (e) {}
-            ytAutoPlayTimer = setTimeout(() => {
-              if (activeEngine !== "youtube" || !ytPlayer || !ytPlayerReady) return;
-              try {
-                const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
-                if (st === -1 || st === 2 || st === 5) ytPlayer.playVideo();
-              } catch (e) {}
-            }, 700);
             ytPlayingFallbackTimer = setTimeout(() => { revealYtHost(); hooks.onPlaying({ engine: "youtube" }); }, 900);
           },
           onStateChange: (ev) => {
@@ -442,19 +435,6 @@
               if (ytNeedsLiveSnap && !ytQueueActive && !ytCurrentPlaylistId) {
                 ytNeedsLiveSnap = false;
                 requestYtHdQuality(ev.target);
-                // Chequear 1.8s después (cuando YouTube ya pobló getDuration()) si el vivo arrancó atrasado >3 min (ej. Canal 9 a las 6:18 AM)
-                const snapPlayer = ev.target;
-                const snapVid = ytCurrentVideoId;
-                setTimeout(() => {
-                  if (activeEngine !== "youtube" || ytCurrentVideoId !== snapVid || ytQueueActive || ytCurrentPlaylistId) return;
-                  try {
-                    const dur = Number(snapPlayer.getDuration && snapPlayer.getDuration()) || 0;
-                    const cur = Number(snapPlayer.getCurrentTime && snapPlayer.getCurrentTime()) || 0;
-                    if (dur > 240 && (dur - cur) > 180 && typeof snapPlayer.seekTo === "function") {
-                      snapPlayer.seekTo(Math.max(0, dur - 2), true);
-                    }
-                  } catch (e) {}
-                }, 1800);
               }
               revealYtHost();
               hooks.onPlaying({ engine: "youtube" });
@@ -471,8 +451,8 @@
             } else if (ev.data === 0 && ytQueueActive) {
               // Fin de video en cola simulada -> avanzar automáticamente al siguiente sin UI de playlist
               advancePlaylistQueue(false);
-            } else if ((ev.data === 5 || ev.data === 2) && Date.now() < ytTuningGraceUntil) {
-              // Video quedó en CUED o PAUSED al sintonizar (ej. Canal Rural) -> arrancar reproducción automáticamente
+            } else if (ev.data === 5 && Date.now() < ytTuningGraceUntil) {
+              // Video quedó en CUED al zappear -> arrancar reproducción automáticamente
               try { ev.target.playVideo(); } catch (e) {}
             } else if ((ev.data === -1 || ev.data === 5) && (ytQueueActive || ytCurrentPlaylistId)) {
               maskYtHostBriefly();

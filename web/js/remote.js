@@ -55,34 +55,20 @@
       if (count >= 1) cols = count;
     }
 
-    const genreBtns = Array.from(document.querySelectorAll("#genre-filter-bar .genre-pill"));
-    const gIdx = genreBtns.indexOf(active);
-
     if (cIdx >= 0) {
       if (key === "ArrowRight" && cIdx + 1 < cards.length) cards[cIdx + 1].focus();
       else if (key === "ArrowLeft" && cIdx - 1 >= 0) cards[cIdx - 1].focus();
       else if (key === "ArrowDown") cards[Math.min(cards.length - 1, cIdx + cols)].focus();
       else if (key === "ArrowUp") {
         if (cIdx - cols >= 0) cards[cIdx - cols].focus();
-        else if (genreBtns.length) (genreBtns.find(b => b.classList.contains("active")) || genreBtns[0]).focus();
         else if (headerBtns.length) headerBtns[0].focus();
       }
-    } else if (gIdx >= 0) {
-      if (key === "ArrowRight" && gIdx + 1 < genreBtns.length) genreBtns[gIdx + 1].focus();
-      else if (key === "ArrowLeft" && gIdx - 1 >= 0) genreBtns[gIdx - 1].focus();
-      else if (key === "ArrowDown" && cards.length) cards[0].focus();
-      else if (key === "ArrowUp" && headerBtns.length) headerBtns[0].focus();
     } else if (hIdx >= 0) {
       if (key === "ArrowRight" && hIdx + 1 < headerBtns.length) headerBtns[hIdx + 1].focus();
       else if (key === "ArrowLeft" && hIdx - 1 >= 0) headerBtns[hIdx - 1].focus();
-      else if (key === "ArrowDown") {
-        if (genreBtns.length) (genreBtns.find(b => b.classList.contains("active")) || genreBtns[0]).focus();
-        else if (cards.length) cards[0].focus();
-      }
+      else if (key === "ArrowDown" && cards.length) cards[0].focus();
     } else if (cards.length) {
       cards[0].focus();
-    } else if (genreBtns.length) {
-      genreBtns[0].focus();
     } else if (headerBtns.length) {
       headerBtns[0].focus();
     }
