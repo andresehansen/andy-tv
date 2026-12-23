@@ -44,6 +44,7 @@
   let ytPlayingFallbackTimer = null;
   let ytRevealTimer = null;
   let ytAutoPlayTimer = null;
+  let ytUnmuteVerifyTimer = null;
   let ytIdleDestroyTimer = null;
   let ytQualityPollTimer = null;
   let ytLastReportedQuality = "";
@@ -309,6 +310,28 @@
     }, 6000);
   }
 
+  function ensureYouTubeUnmuted(playerObj) {
+    if (!playerObj || activeEngine !== "youtube") return;
+    try {
+      if (typeof playerObj.unMute === "function") playerObj.unMute();
+      if (typeof playerObj.setVolume === "function") playerObj.setVolume(100);
+    } catch (e) {}
+  }
+
+  function scheduleYouTubeUnmuteVerify(playerObj) {
+    clearTimeout(ytUnmuteVerifyTimer);
+    ytUnmuteVerifyTimer = setTimeout(() => {
+      if (activeEngine !== "youtube" || !playerObj) return;
+      try {
+        const muted = typeof playerObj.isMuted === "function" ? playerObj.isMuted() : true;
+        const vol = typeof playerObj.getVolume === "function" ? Number(playerObj.getVolume()) : 0;
+        if (muted || vol < 95) ensureYouTubeUnmuted(playerObj);
+      } catch (e) {
+        ensureYouTubeUnmuted(playerObj);
+      }
+    }, 350);
+  }
+
   function requestYtHdQuality(playerObj) {
     if (!playerObj) return;
     try {
@@ -343,11 +366,16 @@
     // Evitar recargar el mismo videoId que ya está activo
     if (activeEngine === "youtube" && !keepPlaylistQueue && !ytCurrentPlaylistId && ytCurrentVideoId === videoId && (ytPlayerReady || ytFallbackActive)) {
       host.style.display = ytFallbackActive ? "none" : "block";
+      if (ytPlayer && ytPlayerReady) {
+        ensureYouTubeUnmuted(ytPlayer);
+        scheduleYouTubeUnmuteVerify(ytPlayer);
+      }
       revealYtHost();
       return;
     }
     clearTimeout(ytPlayingFallbackTimer);
     clearTimeout(ytAutoPlayTimer);
+    clearTimeout(ytUnmuteVerifyTimer);
     clearTimeout(ytIdleDestroyTimer);
     ytCurrentVideoId = videoId;
     ytNeedsLiveSnap = !keepPlaylistQueue;
@@ -369,13 +397,18 @@
       maskYtHostBriefly();
       startYouTubeQualityPoll();
       try {
+        // Reactivar audio SIEMPRE al reutilizar ytPlayer (pauseYouTubeIfActive lo silenció al salir a HLS/Inicio)
+        ensureYouTubeUnmuted(ytPlayer);
         // loadVideoById reproduce un video individual limpio (SIN carteles ⏮ ❚❚ ⏭ de playlist)
         ytPlayer.loadVideoById({ videoId, suggestedQuality: currentMaxHeight === 480 ? "large" : (currentMaxHeight === 720 ? "hd720" : "hd1080") });
+        ensureYouTubeUnmuted(ytPlayer);
+        scheduleYouTubeUnmuteVerify(ytPlayer);
         requestYtHdQuality(ytPlayer);
         // Watchdog anti-pausa en zapping: si YouTube queda en CUED (5) o PAUSED (2) tras cambiar de canal, reanudar
         ytAutoPlayTimer = setTimeout(() => {
           if (activeEngine !== "youtube" || !ytPlayer || !ytPlayerReady) return;
           try {
+            ensureYouTubeUnmuted(ytPlayer);
             const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
             if (st === -1 || st === 2 || st === 5) ytPlayer.playVideo();
           } catch (e) {}
@@ -424,7 +457,8 @@
                 ifr.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
                 ifr.setAttribute("tabindex", "-1");
               }
-              ev.target.unMute();
+              ensureYouTubeUnmuted(ev.target);
+              scheduleYouTubeUnmuteVerify(ev.target);
               requestYtHdQuality(ev.target);
               const st = ev.target.getPlayerState ? ev.target.getPlayerState() : -1;
               if (st === -1 || st === 5 || st === 2) ev.target.playVideo();
@@ -441,6 +475,8 @@
             if (ev.data === 1) {
               clearTimeout(ytPlayingFallbackTimer);
               ytQueueConsecutiveErrors = 0;
+              ensureYouTubeUnmuted(ev.target);
+              scheduleYouTubeUnmuteVerify(ev.target);
               reportYouTubeQuality(ev.target, true);
               if (ytNeedsLiveSnap && !ytQueueActive && !ytCurrentPlaylistId) {
                 ytNeedsLiveSnap = false;
@@ -461,8 +497,11 @@
             } else if (ev.data === 0 && ytQueueActive) {
               // Fin de video en cola simulada -> avanzar automáticamente al siguiente sin UI de playlist
               advancePlaylistQueue(false);
+            } else if (ev.data === 3) {
+              ensureYouTubeUnmuted(ev.target);
             } else if ((ev.data === 5 || ev.data === 2) && Date.now() < ytTuningGraceUntil) {
               // Video quedó en CUED o PAUSED al sintonizar (ej. Canal Rural) -> arrancar reproducción automáticamente
+              ensureYouTubeUnmuted(ev.target);
               try { ev.target.playVideo(); } catch (e) {}
             } else if ((ev.data === -1 || ev.data === 5) && (ytQueueActive || ytCurrentPlaylistId)) {
               maskYtHostBriefly();
@@ -521,10 +560,15 @@
 
     if (activeEngine === "youtube" && ytCurrentPlaylistId === playlistId && (ytPlayerReady || ytFallbackActive)) {
       host.style.display = ytFallbackActive ? "none" : "block";
+      if (ytPlayer && ytPlayerReady) {
+        ensureYouTubeUnmuted(ytPlayer);
+        scheduleYouTubeUnmuteVerify(ytPlayer);
+      }
       revealYtHost();
       return;
     }
     clearTimeout(ytPlayingFallbackTimer);
+    clearTimeout(ytUnmuteVerifyTimer);
     clearTimeout(ytIdleDestroyTimer);
     ytCurrentPlaylistId = playlistId;
     ytQueueConsecutiveErrors = 0;
@@ -552,7 +596,10 @@
       host.style.display = "block";
       maskYtHostBriefly();
       try {
+        ensureYouTubeUnmuted(ytPlayer);
         ytPlayer.loadPlaylist({ listType: "playlist", list: playlistId, index: 0 });
+        ensureYouTubeUnmuted(ytPlayer);
+        scheduleYouTubeUnmuteVerify(ytPlayer);
         ytPlayingFallbackTimer = setTimeout(() => { revealYtHost(); hooks.onPlaying({ engine: "youtube" }); }, 1800);
         return;
       } catch (e) {
@@ -587,27 +634,42 @@
         events: {
           onReady: (ev) => {
             ytPlayerReady = true;
+            if (activeEngine !== "youtube") {
+              try { ev.target.mute(); ev.target.stopVideo(); } catch (e) {}
+              return;
+            }
             try {
               const ifr = ev.target.getIframe && ev.target.getIframe();
               if (ifr) {
                 ifr.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
                 ifr.setAttribute("tabindex", "-1");
               }
-              ev.target.unMute();
+              ensureYouTubeUnmuted(ev.target);
+              scheduleYouTubeUnmuteVerify(ev.target);
               const st = ev.target.getPlayerState ? ev.target.getPlayerState() : -1;
               if (st === -1 || st === 5 || st === 2) ev.target.playVideo();
             } catch (e) {}
-            ytPlayingFallbackTimer = setTimeout(() => { revealYtHost(); hooks.onPlaying({ engine: "youtube" }); }, 1400);
+            ytPlayingFallbackTimer = setTimeout(() => { if (activeEngine === "youtube") { revealYtHost(); hooks.onPlaying({ engine: "youtube" }); } }, 1400);
           },
           onStateChange: (ev) => {
+            if (activeEngine !== "youtube") {
+              if (ev.data === 1 || ev.data === 3) {
+                try { ev.target.mute(); ev.target.stopVideo(); } catch (e) {}
+              }
+              return;
+            }
             if (ev.data === 1) {
               clearTimeout(ytPlayingFallbackTimer);
+              ensureYouTubeUnmuted(ev.target);
+              scheduleYouTubeUnmuteVerify(ev.target);
               revealYtHost();
               hooks.onPlaying({ engine: "youtube" });
               try {
                 const vd = ev.target.getVideoData && ev.target.getVideoData();
                 if (vd && vd.title) hooks.onVideoTitle(vd.title, "");
               } catch (e) {}
+            } else if (ev.data === 3) {
+              ensureYouTubeUnmuted(ev.target);
             } else if ((ev.data === -1 || ev.data === 5) && ytCurrentPlaylistId) {
               maskYtHostBriefly();
             }
@@ -636,6 +698,7 @@
     clearTimeout(ytPlayingFallbackTimer);
     clearTimeout(ytRevealTimer);
     clearTimeout(ytAutoPlayTimer);
+    clearTimeout(ytUnmuteVerifyTimer);
     clearInterval(ytQualityPollTimer);
     ytQualityPollTimer = null;
     ytLastReportedQuality = "";

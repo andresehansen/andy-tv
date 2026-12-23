@@ -260,3 +260,96 @@ test("AndyPlayer RSS queue: parsea videos de feed YouTube Atom, filtra Reels/Sho
   assert.equal(items[1].id, "_95aLN4dezE");
   assert.equal(items[1].title, "GP On 'Relentless' Verstappen");
 });
+
+test("AndyPlayer YouTube audio: reactiva unMute() y volumen 100 al reutilizar ytPlayer tras pasar por HLS", () => {
+  const playerCode = fs.readFileSync(path.join(__dirname, "..", "web", "js", "player.js"), "utf8");
+  const mockHost = { style: {}, innerHTML: "" };
+  const mockVideo = { style: {}, pause() {}, removeAttribute() {}, load() {} };
+  const mockIframe = { style: {}, src: "" };
+  let ytInstance = null;
+  class MockYTPlayer {
+    constructor(elId, opts) {
+      this.muted = false;
+      this.volume = 100;
+      this.loadedIds = [];
+      this.events = opts.events || {};
+      ytInstance = this;
+      if (this.events.onReady) this.events.onReady({ target: this });
+    }
+    mute() { this.muted = true; }
+    unMute() { this.muted = false; }
+    isMuted() { return this.muted; }
+    setVolume(v) { this.volume = v; }
+    getVolume() { return this.volume; }
+    stopVideo() {}
+    playVideo() {}
+    getPlayerState() { return 1; }
+    loadVideoById(arg) { this.loadedIds.push(typeof arg === "string" ? arg : arg.videoId); }
+  }
+  const timers = [];
+  const ctx = {
+    window: {},
+    document: {
+      documentElement: { style: {} },
+      body: { style: {} },
+      head: { appendChild() {} },
+      createElement: () => ({}),
+      getElementById: (id) => {
+        if (id === "yt-player-host") return mockHost;
+        if (id === "tv-video") return mockVideo;
+        if (id === "tv-iframe") return mockIframe;
+        return null;
+      }
+    },
+    AndroidBridge: {
+      playNativeHlsAdvanced() {},
+      stopNativeHls() {}
+    },
+    YT: { Player: MockYTPlayer },
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeout: () => {},
+    setInterval: () => 0,
+    clearInterval: () => {},
+    localStorage: { getItem: () => null, setItem: () => {} }
+  };
+  ctx.globalThis = ctx;
+  ctx.window = ctx;
+  vm.runInNewContext(playerCode, ctx);
+
+  const testChannels = [
+    { id: "canalrural", number: 1, name: "Canal Rural", sources: [{ type: "youtube-live", ytVideoId: "w78Zr0J-dIs" }] },
+    { id: "tn", number: 2, name: "TN", sources: [{ type: "hls", url: "https://ejemplo.invalid/tn.m3u8" }] },
+    { id: "c5n", number: 3, name: "C5N", sources: [{ type: "youtube-live", ytVideoId: "rZtTUCxpPuI" }] },
+    { id: "lnmas", number: 4, name: "LN+", sources: [{ type: "youtube-live", ytVideoId: "FEWZjXJ7M0c" }] }
+  ];
+  ctx.AndyPlayer.init(testChannels, {});
+  // Ejecutar el timer de precarga ensureYtApi (600ms) y disparar onYouTubeIframeAPIReady
+  timers.find(t => t.ms === 600).fn();
+  ctx.onYouTubeIframeAPIReady();
+
+  // 1. Abrir Canal Rural (crea ytPlayer, desmuteado)
+  ctx.AndyPlayer.openChannel(0);
+  assert.ok(ytInstance, "Debe crear YT.Player");
+  assert.equal(ytInstance.muted, false);
+
+  // 2. Pasar a TN (HLS) -> pauseYouTubeIfActive() silencia ytPlayer para evitar audio mezclado
+  ctx.AndyPlayer.openChannel(1);
+  assert.equal(ytInstance.muted, true, "Debe silenciar ytPlayer al pasar a HLS");
+
+  // 3. Pasar a C5N (YouTube reutilizando ytPlayer) -> DEBE reactivar audio (unMute + vol 100)
+  ctx.AndyPlayer.openChannel(2);
+  assert.equal(ytInstance.muted, false, "C5N no debe quedar silenciado al reutilizar ytPlayer");
+  assert.equal(ytInstance.volume, 100);
+
+  // 4. Simular que YouTube internamente quedó muteado al disparar onStateChange(1) -> DEBE desmutear
+  ytInstance.muted = true;
+  ytInstance.events.onStateChange({ target: ytInstance, data: 1 });
+  assert.equal(ytInstance.muted, false, "onStateChange(PLAYING) debe garantizar audio activo");
+
+  // 5. Volver a Inicio (stopPlayback silencia) y abrir LN+ -> DEBE sonar
+  ctx.AndyPlayer.stopPlayback();
+  assert.equal(ytInstance.muted, true);
+  ctx.AndyPlayer.openChannel(3);
+  assert.equal(ytInstance.muted, false, "LN+ debe sonar al abrirse tras volver al inicio");
+  assert.equal(ytInstance.volume, 100);
+});

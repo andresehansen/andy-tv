@@ -147,9 +147,9 @@
         }
       },
       {
-        "label": "YouTube Live Oficial TVP (DVR)",
+        "label": "YouTube Live Oficial TVP",
         "type": "youtube-live",
-        "ytVideoId": "K1pKD0IdC4Y",
+        "ytVideoId": "YV-ZMCeicNQ",
         "ytLivePageUrl": "https://www.youtube.com/channel/UCs231K71Bnu5295_x0MB5Pg/live"
       },
       {
@@ -241,19 +241,9 @@
     "currentSourceIndex": 0,
     "sources": [
       {
-        "label": "A24 Google DAI HD",
-        "type": "hls",
-        "url": "https://dai.google.com/linear/hls/event/Txk1vDlZR2CCfDuUZ0ylpw/master.m3u8",
-        "useProxy": false,
-        "preferNativeAndroid": true,
-        "headers": {
-          "Referer": "https://vmf.edge-apps.net/"
-        }
-      },
-      {
         "label": "A24 Directo HLS 720p",
         "type": "hls",
-        "url": "http://g3.proy-hor.transport.edge-access.net/a12/ngrp:a24-100056_all/Playlist.m3u8?sense=true",
+        "url": "https://g3.proy-hor.transport.edge-access.net/a12/ngrp:a24-100056_all/Playlist.m3u8?sense=true",
         "useProxy": false,
         "preferNativeAndroid": true,
         "headers": {
@@ -261,7 +251,7 @@
         }
       },
       {
-        "label": "YouTube Live Oficial A24 (DVR)",
+        "label": "YouTube Live Oficial A24",
         "type": "youtube-live",
         "ytVideoId": "ArKbAx1K-2U",
         "ytLivePageUrl": "https://www.youtube.com/@A24com/live"
@@ -329,9 +319,9 @@
         "useProxy": false
       },
       {
-        "label": "YouTube Live Canal 26 (DVR)",
+        "label": "YouTube Live Canal 26",
         "type": "youtube-live",
-        "ytVideoId": "5goeIV9zxvA",
+        "ytVideoId": "l1URu_n4qb4",
         "ytLivePageUrl": "https://www.youtube.com/@canal26/live"
       }
     ],
