@@ -1,9 +1,9 @@
 {
-  "webVersion": "3.2.5-202612212123",
+  "webVersion": "3.2.5-202612231327",
   "apkVersionCode": 325,
   "apkVersionName": "3.2.5",
   "apkUrl": "ANDY-TV-release.apk",
-  "generatedAt": "2026-12-21T21:23:41.760114+00:00",
+  "generatedAt": "2026-12-23T13:27:29.850295+00:00",
   "files": [
     "canal.html",
     "channels.js",
@@ -19,7 +19,6 @@
     "js/qr.js",
     "js/remote.js",
     "js/source-health.js",
-    "js/timeshift.js",
     "js/ui.js",
     "robots.txt"
   ]

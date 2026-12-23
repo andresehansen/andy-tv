@@ -467,7 +467,6 @@
             } else if ((ev.data === -1 || ev.data === 5) && (ytQueueActive || ytCurrentPlaylistId)) {
               maskYtHostBriefly();
             }
-            if (root.AndyTimeshift) root.AndyTimeshift.pollState();
           },
           onPlaybackQualityChange: (ev) => {
             reportYouTubeQuality(ev.target, true);
@@ -612,7 +611,6 @@
             } else if ((ev.data === -1 || ev.data === 5) && ytCurrentPlaylistId) {
               maskYtHostBriefly();
             }
-            if (root.AndyTimeshift) root.AndyTimeshift.pollState();
           },
           onError: (ev) => handlePlaybackFailure("YT_PL_ERROR_" + ev.data, "Playlist no disponible")
         }
@@ -864,7 +862,6 @@
       }
     }
 
-    if (root.AndyTimeshift) root.AndyTimeshift.startPolling();
     setTimeout(prefetchNeighbors, 1500);
   }
 
@@ -1104,7 +1101,6 @@
 
   function stopPlayback() {
     clearTimeout(surfTimer);
-    if (root.AndyTimeshift) root.AndyTimeshift.stopPolling();
     pauseYouTubeIfActive();
     clearWebMedia(false);
     setTransparentBackdrop(false);
@@ -1182,16 +1178,6 @@
     setTimeout(ensureYtApi, 600);
     setTimeout(prewarmTelefeToken, 2000);
     setTimeout(() => prewarmPlaylistQueues(channels), 2400);
-    if (root.AndyTimeshift) {
-      root.AndyTimeshift.init({
-        getEngine: () => activeEngine,
-        getYtPlayer: () => ytPlayer,
-        getVideoEl: () => getVideoEl(),
-        isSimulatedStream: () => !!(ytQueueActive || ytCurrentPlaylistId),
-        onYouTubeSeekToLive: () => snapYouTubeToLiveEdge(),
-        onRevealBar: () => { if (root.AndyUI) root.AndyUI.revealOverlay(true, true); }
-      });
-    }
   }
 
   root.AndyPlayer = {

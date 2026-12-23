@@ -8,8 +8,6 @@ const epg = require("../web/js/epg.js");
 const health = require("../web/js/source-health.js");
 const qr = require("../web/js/qr.js");
 const gist = require("../web/js/gist-loader.js");
-require("../web/js/timeshift.js");
-const ts = globalThis.AndyTimeshift;
 
 const channels = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "web", "channels.json"), "utf8"));
 
@@ -86,19 +84,17 @@ test("SourceHealth: Circuit Breaker pone fuente en cooldown tras 2 fallos y elig
   assert.equal(health.isInCooldown(mockCh.sources[0]), false);
 });
 
-test("Timeshift: retroceso/avance exponencial por clics (15s -> 30s -> 60s -> 2m -> 4m -> 8m -> 15m)", () => {
-  assert.equal(ts._internals.computeExponentialStep(1), 15);
-  assert.equal(ts._internals.computeExponentialStep(2), 30);
-  assert.equal(ts._internals.computeExponentialStep(3), 60);
-  assert.equal(ts._internals.computeExponentialStep(4), 120);
-  assert.equal(ts._internals.computeExponentialStep(5), 240);
-  assert.equal(ts._internals.computeExponentialStep(6), 480);
-  assert.equal(ts._internals.computeExponentialStep(7), 900);
-  assert.equal(ts._internals.stepLabel(-15), "-15s");
-  assert.equal(ts._internals.stepLabel(-30), "-30s");
-  assert.equal(ts._internals.stepLabel(-60), "-1m");
-  assert.equal(ts._internals.stepLabel(120), "+2m");
-  assert.equal(ts._internals.formatOffset(258), "04:18");
+test("Sin DVR/rebobinado: timeshift.js eliminado y barra de controles liviana sin botones de retroceso", () => {
+  assert.equal(fs.existsSync(path.join(__dirname, "..", "web", "js", "timeshift.js")), false);
+  const html = fs.readFileSync(path.join(__dirname, "..", "web", "index.html"), "utf8");
+  assert.equal(html.includes("timeshift.js"), false);
+  assert.equal(html.includes("btn-dvr-rewind"), false);
+  assert.equal(html.includes("btn-dvr-forward"), false);
+  assert.equal(html.includes("btn-dvr-playpause"), false);
+  assert.equal(html.includes("btn-dvr-live"), false);
+  assert.equal(html.includes("dvr-jump-pill"), false);
+  assert.ok(html.includes("osd-prog-progress"), "Debe conservar la barra de progreso EPG");
+  assert.ok(html.includes("btn-back"), "Debe conservar botones de control del reproductor");
 });
 
 test("QR SVG: genera código QR válido sin dependencias externas", () => {
@@ -197,25 +193,4 @@ test("AndyPlayer RSS queue: parsea videos de feed YouTube Atom, filtra Reels/Sho
   assert.equal(items[0].title, "Top 10 Onboards & Radio | Abu Dhabi GP");
   assert.equal(items[1].id, "_95aLN4dezE");
   assert.equal(items[1].title, "GP On 'Relentless' Verstappen");
-});
-
-test("Timeshift seekToLive: invoca onYouTubeSeekToLive en vivos y protege canales simulados", () => {
-  let liveCalled = 0;
-  ts.init({
-    getEngine: () => "youtube",
-    isSimulatedStream: () => false,
-    onYouTubeSeekToLive: () => { liveCalled++; },
-    onRevealBar: () => {}
-  });
-  ts.seekToLive();
-  assert.equal(liveCalled, 1);
-
-  ts.init({
-    getEngine: () => "youtube",
-    isSimulatedStream: () => true,
-    onYouTubeSeekToLive: () => { liveCalled++; },
-    onRevealBar: () => {}
-  });
-  ts.seekToLive();
-  assert.equal(liveCalled, 1); // No debe saltar al final en canales simulados VOD
 });

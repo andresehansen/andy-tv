@@ -424,9 +424,7 @@
     const parts = [];
     if (info && info.height > 0) parts.push(`${info.height}p`);
     if (info && info.fps >= 45) parts.push(`${info.fps}fps`);
-    if (src && src.type === "youtube-live") parts.push("YouTube DVR");
-    else if (src && src.type === "youtube-playlist") parts.push("YouTube");
-    else if (info && info.timeshiftActive) parts.push("HLS · DVR Local");
+    if (src && (src.type === "youtube-live" || src.type === "youtube-playlist")) parts.push("YouTube");
     else if (src && src.type === "hls") parts.push("HLS Nativo");
     badge.textContent = parts.join(" · ");
     badge.style.display = parts.length ? "inline-flex" : "none";
@@ -452,16 +450,11 @@
     overlay.classList.toggle("osd-only", useOsdOnly);
     overlay.classList.remove("hidden");
     if (osdWrap) osdWrap.classList.remove("hidden");
-    if (root.AndyTimeshift && typeof root.AndyTimeshift.setOverlayVisible === "function") {
-      root.AndyTimeshift.setOverlayVisible(true);
-    }
 
     const ch = root.AndyPlayer.getCurrentChannel();
     if (!previewedChannelId && ch) updateOsdForChannel(ch, false);
 
     clearTimeout(overlayTimeout);
-    const ts = root.AndyTimeshift ? root.AndyTimeshift.getState() : null;
-    if (ts && !ts.isPlaying) return;
     overlayTimeout = setTimeout(() => hideOverlay(), keepLonger ? 6500 : 5000);
   }
 
@@ -474,9 +467,6 @@
       overlay.classList.remove("osd-only");
     }
     if (osdWrap) osdWrap.classList.add("hidden");
-    if (root.AndyTimeshift && typeof root.AndyTimeshift.setOverlayVisible === "function") {
-      root.AndyTimeshift.setOverlayVisible(false);
-    }
   }
 
   function isOverlayVisible() {
@@ -839,7 +829,7 @@
         sleepEndsAt = 0;
         updateSleepBadge();
         const vp = document.getElementById("view-player");
-        if (vp && vp.style.display === "flex" && root.AndyTimeshift) root.AndyTimeshift.togglePlayPause("pause");
+        if (vp && vp.style.display === "flex") closePlayer();
         if (root.AndroidBridge && typeof root.AndroidBridge.setKeepScreenOn === "function") root.AndroidBridge.setKeepScreenOn(false);
         showToast({ number: "ZZZ", name: "Temporizador finalizado · TV en espera" });
       }, sleepMinutes * 60 * 1000);
@@ -1026,39 +1016,6 @@
     on("btn-notice-retry", () => root.AndyPlayer.commitChannelPlay(root.AndyPlayer.getCurrentIndex()));
     on("btn-notice-back", closePlayer);
 
-    const bindHoldBtn = (id, dir) => {
-      const btn = document.getElementById(id);
-      if (!btn) return;
-      let usedPointer = false;
-      btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); usedPointer = true; root.AndyTimeshift.startButtonHold(dir); });
-      btn.addEventListener("pointerup", () => root.AndyTimeshift.stopButtonHold());
-      btn.addEventListener("pointerleave", () => root.AndyTimeshift.stopButtonHold());
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (usedPointer) { usedPointer = false; return; }
-        root.AndyTimeshift.stepInDirection(dir);
-      });
-      btn.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault(); e.stopPropagation();
-          root.AndyTimeshift.handleHoldStep(dir, e.repeat ? 1 : 0);
-        }
-      });
-      btn.addEventListener("keyup", (e) => { if (e.key === "Enter" || e.key === " ") root.AndyTimeshift.stopButtonHold(); });
-    };
-    bindHoldBtn("btn-dvr-rewind", "rewind");
-    bindHoldBtn("btn-dvr-forward", "forward");
-    on("btn-dvr-playpause", (e) => { e.stopPropagation(); root.AndyTimeshift.togglePlayPause(); });
-    on("btn-dvr-live", (e) => { e.stopPropagation(); root.AndyTimeshift.seekToLive(); });
-
-    const track = document.getElementById("dvr-timeline-track");
-    if (track) {
-      track.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const rect = track.getBoundingClientRect();
-        if (rect.width > 0) root.AndyTimeshift.seekToPercent((e.clientX - rect.left) / rect.width);
-      });
-    }
     const wrapper = document.getElementById("video-wrapper");
     if (wrapper) wrapper.addEventListener("click", () => { if (isOverlayVisible()) hideOverlay(); else revealOverlay(false); });
 
@@ -1072,10 +1029,17 @@
       const awayMs = hiddenAt ? (Date.now() - hiddenAt) : 0;
       hiddenAt = 0;
       const vp = document.getElementById("view-player");
-      if (vp && vp.style.display === "flex" && awayMs > 45000 && root.AndyTimeshift) {
-        const curSrc = root.AndyPlayer && root.AndyPlayer.getCurrentSource ? root.AndyPlayer.getCurrentSource() : null;
+      if (vp && vp.style.display === "flex" && awayMs > 45000 && root.AndyPlayer) {
+        const curSrc = root.AndyPlayer.getCurrentSource ? root.AndyPlayer.getCurrentSource() : null;
         if (curSrc && curSrc.type !== "youtube-playlist") {
-          setTimeout(() => root.AndyTimeshift.seekToLive(), 350);
+          setTimeout(() => {
+            const eng = root.AndyPlayer.getEngine ? root.AndyPlayer.getEngine() : "none";
+            if (eng === "youtube" && root.AndyPlayer.snapYouTubeToLiveEdge) {
+              root.AndyPlayer.snapYouTubeToLiveEdge();
+            } else if (eng === "exoplayer" && root.AndroidBridge && typeof root.AndroidBridge.seekToLive === "function") {
+              root.AndroidBridge.seekToLive();
+            }
+          }, 350);
         }
       }
     });

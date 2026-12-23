@@ -111,7 +111,7 @@
         if (sIdx - 1 >= 0) sideBtns[sIdx - 1].focus();
       } else if (key === "ArrowRight" && barBtns.length) {
         // Salta directo a la barra inferior unificada de botones
-        (barBtns[1] || barBtns[0]).focus();
+        barBtns[0].focus();
       }
       return;
     }
@@ -216,10 +216,6 @@
       if ((e.key === "r" || e.key === "R" || e.keyCode === 184) && root.AndyPlayer.getPreviousIndex() !== null) {
         e.preventDefault(); root.AndyPlayer.openChannel(root.AndyPlayer.getPreviousIndex()); return;
       }
-      if (e.key === "l" || e.key === "L" || e.key === "MediaRecord") { e.preventDefault(); root.AndyTimeshift.seekToLive(); return; }
-      if (e.key === "MediaPlayPause" || (e.key === " " && !deps.isOverlayVisible())) { e.preventDefault(); root.AndyTimeshift.togglePlayPause(); return; }
-      if (e.key === "MediaRewind" || e.key === "MediaTrackPrevious") { e.preventDefault(); root.AndyTimeshift.handleHoldStep("rewind", e.repeat ? 1 : 0); return; }
-      if (e.key === "MediaFastForward" || e.key === "MediaTrackNext") { e.preventDefault(); root.AndyTimeshift.handleHoldStep("forward", e.repeat ? 1 : 0); return; }
     }
 
     if (/^[0-9]$/.test(e.key) && document.activeElement.tagName !== "INPUT") {
@@ -257,12 +253,6 @@
     }
   }
 
-  function onKeyUp(e) {
-    if (["MediaRewind", "MediaFastForward", "MediaTrackPrevious", "MediaTrackNext"].includes(e.key)) {
-      if (root.AndyTimeshift) root.AndyTimeshift.stopButtonHold();
-    }
-  }
-
   root.onAndroidBackPressed = () => handleBack();
   root.onAndroidChannelUp = () => {
     if (deps.getOpenModal && deps.getOpenModal()) return;
@@ -274,21 +264,15 @@
     if (!isPlayerOpen()) deps.openPlayerForIndex(0);
     else root.AndyPlayer.changeChannelRelative(-1);
   };
-  root.onAndroidMediaKey = (cmd, repeatCount) => {
-    if (!isPlayerOpen() || !root.AndyTimeshift) return;
-    if (cmd === "rewind" || cmd === "forward") root.AndyTimeshift.handleHoldStep(cmd, repeatCount || 0);
-    else if (cmd === "playpause" || cmd === "play" || cmd === "pause") root.AndyTimeshift.togglePlayPause(cmd === "playpause" ? null : cmd);
-    else if (cmd === "live") root.AndyTimeshift.seekToLive();
-  };
-  root.onAndroidMediaKeyUp = () => { if (root.AndyTimeshift) root.AndyTimeshift.stopButtonHold(); };
   root.onAndroidColorKey = (color) => {
     if (deps.getOpenModal && deps.getOpenModal()) return;
     const playerOpen = isPlayerOpen();
     if (color === "yellow" && playerOpen) {
       root.AndyPlayer.switchChannelSourceManual();
     } else if (color === "red") {
-      if (playerOpen && root.AndyTimeshift) root.AndyTimeshift.seekToLive();
-      else {
+      if (playerOpen) {
+        deps.toggleFavorite(root.AndyPlayer.getCurrentIndex());
+      } else {
         const card = document.activeElement;
         if (card && card.dataset && card.dataset.channelIndex != null) deps.toggleFavorite(Number(card.dataset.channelIndex));
       }
@@ -302,7 +286,6 @@
   function init(options) {
     deps = options || {};
     window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
   }
 
   root.AndyRemote = { init, hasLongerChannelPrefix };

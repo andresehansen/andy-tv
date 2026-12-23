@@ -63,7 +63,6 @@
         <span class="hint-item"><span class="key-badge">◄ ▲ ▼ ►</span> Navegar</span>
         <span class="hint-item"><span class="key-badge">OK</span> Ver canal</span>
         <span class="hint-item"><span class="key-badge">Mantener OK</span> Favorito</span>
-        <span class="hint-item"><span class="key-badge">⏮ / ⏭</span> Retroceder / Avanzar en vivo</span>
         <span class="hint-item"><span class="key-badge">CH+ / CH-</span> Zapping</span>
       </div>
       <span>ANDY-TV · Uso personal</span>
@@ -87,9 +86,6 @@
           <span class="toast-sub" id="toast-sub" style="display:none;"></span>
         </div>
       </div>
-
-      <!-- Indicador central de salto DVR (-15s / -1m / -5m / EN VIVO) -->
-      <div class="dvr-jump-pill" id="dvr-jump-pill">-15s</div>
 
       <!-- Loader -->
       <div class="loading-spinner" id="player-loading">
@@ -123,11 +119,9 @@
           <div class="channel-selector-bar" id="channel-selector-bar"></div>
         </div>
 
-        <!-- Barra Inferior Única Unificada: Info Programa + Progreso/DVR + TODOS los controles juntos -->
+        <!-- Barra Inferior Única Unificada: Info Programa + Progreso + Controles -->
         <div class="player-bottom-stack hidden" id="player-bottom-stack">
           <div class="player-osd-bottom" id="player-osd-bottom">
-            <div class="dvr-limit-notice" id="dvr-limit-notice"></div>
-
             <div class="osd-main">
               <div class="osd-channel-badge" id="osd-channel-num">1</div>
               <div class="osd-details">
@@ -139,46 +133,19 @@
                   <span class="osd-clock" id="osd-clock">--:--</span>
                 </div>
 
-                <!-- Barra Única: avance del programa + zona DVR retrocedible + cursor interactivo -->
+                <!-- Barra de progreso del programa actual (EPG) -->
                 <div class="unified-bar-row">
                   <span class="unified-time-edge" id="osd-start-time">--:--</span>
                   <div class="dvr-timeline-track unified-track" id="dvr-timeline-track">
                     <div class="osd-progress-bar" id="osd-prog-progress" style="width:50%;"></div>
-                    <div class="dvr-window-zone" id="dvr-window-zone" style="left:45%;width:5%;"></div>
-                    <div class="dvr-live-marker" id="dvr-live-marker" style="left:50%;"></div>
-                    <div class="dvr-timeline-thumb" id="dvr-timeline-thumb" style="left:50%;"></div>
                   </div>
                   <span class="unified-time-edge" id="osd-end-time">--:--</span>
                   <span class="dvr-offset-label" id="dvr-offset-label">EN VIVO</span>
                 </div>
 
-                <!-- Fila única de controles: DVR (⏮ ❚❚/▶ ⏭ 🔴) + Acciones (Inicio, Último, Señal, Ajustar, Fav, Ajustes) -->
+                <!-- Fila única de controles: Inicio, Último, Señal, Ajustar, Fav, Ajustes -->
                 <div class="osd-controls-footer">
                   <div class="dvr-controls-row" id="unified-controls-row">
-                    <button class="btn-dvr" id="btn-dvr-rewind" tabindex="0" title="Retroceder 15s (mantener: 1m / 5m)">
-                      <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
-                      <span>-15s</span>
-                    </button>
-                    <button class="btn-dvr" id="btn-dvr-playpause" tabindex="0" title="Reproducir / Pausa">
-                      <span class="icon-play" style="display:none;">
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                      </span>
-                      <span class="icon-pause" style="display:inline-flex;">
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
-                      </span>
-                      <span class="btn-dvr-text">Pausa</span>
-                    </button>
-                    <button class="btn-dvr" id="btn-dvr-forward" tabindex="0" title="Avanzar 15s (mantener: 1m / 5m)">
-                      <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
-                      <span>+15s</span>
-                    </button>
-                    <button class="btn-dvr btn-dvr-live" id="btn-dvr-live" tabindex="0" title="Volver al contenido en vivo">
-                      <span class="rec-dot"></span>
-                      <span>VIVO</span>
-                    </button>
-
-                    <span class="controls-divider" aria-hidden="true"></span>
-
                     <button class="btn-dvr btn-action-primary" id="btn-back" tabindex="0" title="Volver a la grilla de canales">
                       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
                       <span class="btn-lbl">Inicio</span>
@@ -206,9 +173,8 @@
                   </div>
                 </div>
 
-                <!-- Línea compacta meta: Buffer DVR + A continuación -->
+                <!-- Línea compacta meta: A continuación -->
                 <div class="osd-meta-footer">
-                  <span class="dvr-window-label" id="dvr-window-label">DVR</span>
                   <div class="osd-next-inline">
                     <span class="osd-next-lbl">Luego:</span>
                     <span class="osd-prog-next" id="osd-prog-next">--</span>
@@ -330,7 +296,6 @@
   <script src="js/qr.js"></script>
   <script src="js/gist-loader.js"></script>
   <script src="js/source-health.js"></script>
-  <script src="js/timeshift.js"></script>
   <script src="js/player.js"></script>
   <script src="js/remote.js"></script>
   <script src="js/ui.js"></script>
