@@ -18,6 +18,12 @@
   let sleepEndsAt = 0;
   let sleepMinutes = 0;
   let previewedChannelId = null;
+  let miniGuideRendered = false;
+  let miniGuideDirty = true;
+  let lastActiveMiniBtn = null;
+  let lastWatchedCardEl = null;
+  let lastFocusedBeforeModal = null;
+  let homeFavsDirty = false;
 
   function getFavorites() {
     try { return JSON.parse(localStorage.getItem(FAV_KEY) || "[]"); } catch (e) { return []; }
@@ -149,7 +155,7 @@
         if (sameBtn) sameBtn.focus();
       });
       btn.addEventListener("focus", () => {
-        try { btn.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" }); } catch (e) {}
+        try { btn.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "auto" }); } catch (e) {}
       });
       frag.appendChild(btn);
     });
@@ -161,6 +167,7 @@
     if (!container) return;
     const activeId = document.activeElement ? document.activeElement.id : null;
     container.innerHTML = "";
+    lastWatchedCardEl = null;
 
     const favs = getFavorites();
     const lastId = getLastChannelId();
@@ -265,12 +272,16 @@
         }
       });
       card.addEventListener("blur", () => { clearTimeout(pressTimer); longPressed = false; });
-      card.addEventListener("focus", () => { card.scrollIntoView({ block: "nearest", behavior: "smooth" }); });
+      card.addEventListener("focus", () => { card.scrollIntoView({ block: "nearest", behavior: "auto" }); });
 
       frag.appendChild(card);
     });
 
     container.appendChild(frag);
+    if (lastId) {
+      const idx = channels.findIndex(c => c.id === lastId);
+      if (idx >= 0) lastWatchedCardEl = document.getElementById(`card-channel-${idx}`);
+    }
     if (activeId) {
       const el = document.getElementById(activeId);
       if (el) el.focus();
@@ -288,10 +299,21 @@
   }
 
   function updateLastWatchedBadge(newId) {
-    document.querySelectorAll(".channel-card").forEach(card => {
-      const badge = card.querySelector(".last-watched-badge");
-      if (badge) badge.style.display = card.dataset.channelId === newId ? "inline-flex" : "none";
-    });
+    if (lastWatchedCardEl && lastWatchedCardEl.dataset.channelId === newId) return;
+    if (lastWatchedCardEl) {
+      const prevBadge = lastWatchedCardEl.querySelector(".last-watched-badge");
+      if (prevBadge) prevBadge.style.display = "none";
+      lastWatchedCardEl = null;
+    } else {
+      document.querySelectorAll(".channel-card .last-watched-badge").forEach(b => { b.style.display = "none"; });
+    }
+    const idx = channels.findIndex(c => c.id === newId);
+    const nextCard = idx >= 0 ? document.getElementById(`card-channel-${idx}`) : null;
+    if (nextCard) {
+      const badge = nextCard.querySelector(".last-watched-badge");
+      if (badge) badge.style.display = "inline-flex";
+      lastWatchedCardEl = nextCard;
+    }
   }
 
   function toggleFavorite(channelIndex) {
@@ -304,19 +326,41 @@
     else { favs.push(ch.id); added = true; }
     saveFavorites(favs);
 
+    const vp = document.getElementById("view-player");
+    const inPlayer = !!(vp && vp.style.display === "flex");
     const card = document.getElementById(`card-channel-${channelIndex}`);
     if (card) {
       const badge = card.querySelector(".fav-star-badge");
       if (badge) badge.style.display = added ? "inline-flex" : "none";
     }
+    if (!inPlayer) {
+      homeFavsDirty = false;
+      if (activeGenre === "all" || activeGenre === "favs") {
+        renderChannelsGrid();
+        const nextFocus = document.getElementById(`card-channel-${channelIndex}`) || document.querySelector(".channel-card");
+        if (nextFocus) nextFocus.focus();
+      } else {
+        renderGenreBar(favs);
+      }
+    } else {
+      homeFavsDirty = true;
+    }
     updateFavPlayerButton();
     showToast({ number: ch.number, name: added ? `${ch.name} en Favoritos` : `Quitado: ${ch.name}` });
+  }
+
+  function ensureMiniGuideRendered() {
+    if (miniGuideRendered && !miniGuideDirty) return;
+    renderMiniGuide();
   }
 
   function renderMiniGuide() {
     const bar = document.getElementById("channel-selector-bar");
     if (!bar) return;
     bar.innerHTML = "";
+    lastActiveMiniBtn = null;
+    miniGuideRendered = true;
+    miniGuideDirty = false;
     const frag = document.createDocumentFragment();
     let lastMiniGenre = null;
     channels.forEach((ch, index) => {
@@ -352,7 +396,7 @@
         revealOverlay(false);
       });
       btn.addEventListener("focus", () => {
-        try { btn.scrollIntoView({ block: "center", inline: "nearest", behavior: "smooth" }); } catch (e) {}
+        try { btn.scrollIntoView({ block: "center", inline: "nearest", behavior: "auto" }); } catch (e) {}
         previewedChannelId = ch.id;
         updateOsdForChannel(ch, true);
       });
@@ -362,16 +406,16 @@
   }
 
   function highlightActiveInMiniGuide(index) {
-    let activeBtn = null;
-    channels.forEach((ch, idx) => {
-      const btn = document.getElementById(`btn-bar-${ch.id}`);
-      if (btn) {
-        const active = idx === index;
-        btn.classList.toggle("active", active);
-        if (active) activeBtn = btn;
-      }
-    });
+    ensureMiniGuideRendered();
+    if (lastActiveMiniBtn) {
+      lastActiveMiniBtn.classList.remove("active");
+      lastActiveMiniBtn = null;
+    }
+    const ch = channels[index];
+    const activeBtn = ch ? document.getElementById(`btn-bar-${ch.id}`) : null;
     if (activeBtn) {
+      activeBtn.classList.add("active");
+      lastActiveMiniBtn = activeBtn;
       requestAnimationFrame(() => {
         try { activeBtn.scrollIntoView({ block: "center", inline: "nearest", behavior: "auto" }); } catch (e) {}
       });
@@ -379,6 +423,7 @@
   }
 
   function openPlayerForIndex(index) {
+    ensureMiniGuideRendered();
     const viewHome = document.getElementById("view-home");
     const viewPlayer = document.getElementById("view-player");
     if (viewHome) viewHome.style.display = "none";
@@ -397,9 +442,14 @@
     if (viewPlayer) viewPlayer.style.display = "none";
     if (viewHome) viewHome.style.display = "flex";
 
+    if (homeFavsDirty) {
+      homeFavsDirty = false;
+      renderChannelsGrid();
+    }
+
     const curIdx = root.AndyPlayer.getCurrentIndex();
     const card = document.getElementById(`card-channel-${curIdx}`) || document.querySelector(".channel-card");
-    if (card) { card.focus(); card.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    if (card) { card.focus(); card.scrollIntoView({ block: "center", behavior: "auto" }); }
   }
 
   function updateOsdForChannel(channel, isPreview) {
@@ -447,6 +497,7 @@
     const wasFullVisible = !overlay.classList.contains("hidden") && !overlay.classList.contains("osd-only");
     // Si el menú completo ya estaba abierto, un toque DVR lo mantiene abierto; si estaba cerrado, abre solo la barra compacta
     const useOsdOnly = !!osdOnly && !wasFullVisible;
+    if (!useOsdOnly) ensureMiniGuideRendered();
     overlay.classList.toggle("osd-only", useOsdOnly);
     overlay.classList.remove("hidden");
     if (osdWrap) osdWrap.classList.remove("hidden");
@@ -558,7 +609,7 @@
         if (sameBtn) sameBtn.focus();
       });
       btn.addEventListener("focus", () => {
-        try { btn.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" }); } catch (e) {}
+        try { btn.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "auto" }); } catch (e) {}
       });
       frag.appendChild(btn);
     });
@@ -617,10 +668,17 @@
     listEl.appendChild(frag);
   }
 
+  function saveFocusBeforeModal() {
+    if (!getOpenModal() && document.activeElement && document.activeElement !== document.body) {
+      lastFocusedBeforeModal = document.activeElement;
+    }
+  }
+
   function openGuideModal() {
     const modal = document.getElementById("guide-modal");
     const listEl = document.getElementById("guide-grid-body");
     if (!modal || !listEl || !root.AndyEpg) return;
+    saveFocusBeforeModal();
     activeGuideGenre = activeGenre || "all";
     renderGuideBody();
     modal.style.display = "flex";
@@ -637,6 +695,7 @@
     const codeEl = document.getElementById("m3u-pair-code");
     const qrUrlEl = document.getElementById("m3u-qr-url");
     if (!modal) return;
+    saveFocusBeforeModal();
     if (gistInp && root.AndyGist) gistInp.value = root.AndyGist.getSavedUrl() || "";
     if (input) input.value = localStorage.getItem(M3U_KEY) || "";
     const pairCode = getOrCreatePairCode();
@@ -703,8 +762,10 @@
     if (root.AndyPlayer && typeof root.AndyPlayer.setChannels === "function") {
       root.AndyPlayer.setChannels(channels);
     }
+    miniGuideDirty = true;
     renderChannelsGrid();
-    renderMiniGuide();
+    const vp = document.getElementById("view-player");
+    if (vp && vp.style.display === "flex") renderMiniGuide();
   }
 
   async function refreshGistChannels(silent) {
@@ -712,9 +773,19 @@
     const url = root.AndyGist.getSavedUrl();
     if (!url) return 0;
     try {
-      const extra = await root.AndyGist.fetchGistChannels(url, root.AndyPlayer && root.AndyPlayer.CLOUDFLARE_PROXY_URL);
-      applyMergedChannels(extra);
-      if (!silent) showToast({ number: "GIST", name: `Gist cargado (+${extra.length} canales)` });
+      const result = typeof root.AndyGist.fetchGistChannelsWithMeta === "function"
+        ? await root.AndyGist.fetchGistChannelsWithMeta(url, root.AndyPlayer && root.AndyPlayer.CLOUDFLARE_PROXY_URL)
+        : { channels: await root.AndyGist.fetchGistChannels(url, root.AndyPlayer && root.AndyPlayer.CLOUDFLARE_PROXY_URL), changed: true };
+      const extra = result.channels || [];
+      if (result.changed) {
+        applyMergedChannels(extra);
+      }
+      if (!silent) {
+        showToast({
+          number: "GIST",
+          name: result.changed ? `Gist cargado (+${extra.length} canales)` : `Gist al día (${extra.length} canales)`
+        });
+      }
       return extra.length;
     } catch (e) {
       if (!silent) showToast({ number: "!", name: "No se pudo leer el Gist JSON" });
@@ -792,6 +863,7 @@
   function openSettingsModal() {
     const modal = document.getElementById("settings-modal");
     if (!modal) return;
+    saveFocusBeforeModal();
     syncSettingsButtons();
     const verEl = document.getElementById("settings-app-version");
     if (verEl) {
@@ -867,8 +939,15 @@
       const el = document.getElementById(id);
       if (el) el.style.display = "none";
     });
+    const restoreEl = lastFocusedBeforeModal;
+    lastFocusedBeforeModal = null;
     const vp = document.getElementById("view-player");
-    if (vp && vp.style.display === "flex") {
+    const inPlayer = !!(vp && vp.style.display === "flex");
+    if (restoreEl && restoreEl.isConnected && typeof restoreEl.focus === "function" && (!inPlayer || vp.contains(restoreEl))) {
+      restoreEl.focus();
+      return;
+    }
+    if (inPlayer) {
       const btn = document.getElementById("btn-back");
       if (btn) btn.focus();
     } else {
@@ -1055,7 +1134,8 @@
       ? root.AndyGist.mergeIntoChannels(baseChannels, cachedGist)
       : baseChannels;
     renderChannelsGrid();
-    renderMiniGuide();
+    // Mini-Guía se construye de forma diferida al abrir el reproductor o el menú lateral
+    miniGuideDirty = true;
     bindUiEvents();
     updateClockAndEpg();
 

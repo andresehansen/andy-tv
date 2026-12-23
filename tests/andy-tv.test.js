@@ -97,6 +97,72 @@ test("Sin DVR/rebobinado: timeshift.js eliminado y barra de controles liviana si
   assert.ok(html.includes("btn-back"), "Debe conservar botones de control del reproductor");
 });
 
+test("Optimización Web OTA (1-7): scroll instantáneo, guía virtualizada, CSS limpio y navegación geométrica", () => {
+  const uiCode = fs.readFileSync(path.join(__dirname, "..", "web", "js", "ui.js"), "utf8");
+  const remoteCode = fs.readFileSync(path.join(__dirname, "..", "web", "js", "remote.js"), "utf8");
+  const cssCode = fs.readFileSync(path.join(__dirname, "..", "web", "css", "app.css"), "utf8");
+
+  assert.equal(uiCode.includes('behavior: "smooth"'), false, "ui.js no debe animar scrollIntoView con smooth");
+  assert.equal(remoteCode.includes('behavior: "smooth"'), false, "remote.js no debe animar scrollIntoView con smooth");
+  assert.ok(uiCode.includes("lastFocusedBeforeModal"), "Debe restaurar el foco previo al cerrar modales");
+  assert.ok(uiCode.includes("ensureMiniGuideRendered"), "Mini-Guía debe renderizarse de forma diferida");
+  assert.ok(uiCode.includes("fetchGistChannelsWithMeta"), "Debe evitar reconstruir el DOM si el Gist no cambió");
+  assert.ok(/\.guide-row\s*\{[^}]*content-visibility:\s*auto/.test(cssCode), ".guide-row debe usar content-visibility: auto");
+  const cardBlock = cssCode.match(/\.channel-card\s*\{[^}]*\}/);
+  assert.ok(cardBlock, "Debe existir .channel-card");
+  assert.equal((cardBlock[0].match(/content-visibility:\s*auto/g) || []).length, 1, ".channel-card no debe duplicar content-visibility");
+
+  // Probar navegación vertical geométrica con fila de Favoritos de 2 tarjetas sobre fila de Aire de 4 tarjetas
+  const ctx = { window: {}, document: {}, addEventListener: () => {} };
+  ctx.globalThis = ctx;
+  vm.runInNewContext(remoteCode, ctx);
+  const findV = ctx.window.AndyRemote._internals.findVerticalNeighborIndex;
+  const rects = [
+    { left: 0, right: 300, top: 0, bottom: 150 },     // 0: Fav 1
+    { left: 314, right: 614, top: 0, bottom: 150 },   // 1: Fav 2
+    { left: 0, right: 300, top: 200, bottom: 350 },   // 2: Aire 1
+    { left: 314, right: 614, top: 200, bottom: 350 }, // 3: Aire 2
+    { left: 628, right: 928, top: 200, bottom: 350 }, // 4: Aire 3
+    { left: 942, right: 1242, top: 200, bottom: 350 } // 5: Aire 4
+  ];
+  assert.equal(findV(rects, 0, "down"), 2);
+  assert.equal(findV(rects, 1, "down"), 3);
+  assert.equal(findV(rects, 4, "up"), 1);
+  assert.equal(findV(rects, 5, "up"), 1);
+  assert.equal(findV(rects, 0, "up"), -1);
+});
+
+test("AndyGist fetchGistChannelsWithMeta: detecta si el JSON del Gist cambió o es idéntico", async () => {
+  const sample = { canales: [{ id: "demo1", nombre: "Demo 1", fuentes: [{ tipo: "hls", url: "https://ejemplo.invalid/1.m3u8" }] }] };
+  const sampleChanged = { canales: [{ id: "demo1", nombre: "Demo 1 HD", fuentes: [{ tipo: "hls", url: "https://ejemplo.invalid/1.m3u8" }] }] };
+  const mem = {};
+  const ctx = {
+    window: {},
+    localStorage: {
+      getItem: k => mem[k] ?? null,
+      setItem: (k, v) => { mem[k] = v; },
+      removeItem: k => { delete mem[k]; }
+    },
+    fetch: async () => ({ ok: true, json: async () => currentPayload })
+  };
+  let currentPayload = sample;
+  ctx.globalThis = ctx;
+  const gistCode = fs.readFileSync(path.join(__dirname, "..", "web", "js", "gist-loader.js"), "utf8");
+  vm.runInNewContext(gistCode, ctx);
+
+  const r1 = await ctx.window.AndyGist.fetchGistChannelsWithMeta("https://ejemplo.invalid/gist.json");
+  assert.equal(r1.changed, true);
+  assert.equal(r1.channels.length, 1);
+
+  const r2 = await ctx.window.AndyGist.fetchGistChannelsWithMeta("https://ejemplo.invalid/gist.json");
+  assert.equal(r2.changed, false);
+
+  currentPayload = sampleChanged;
+  const r3 = await ctx.window.AndyGist.fetchGistChannelsWithMeta("https://ejemplo.invalid/gist.json");
+  assert.equal(r3.changed, true);
+  assert.equal(r3.channels[0].name, "Demo 1 HD");
+});
+
 test("QR SVG: genera código QR válido sin dependencias externas", () => {
   const svg = qr.toSvg("https://mi-tele-proxy.andresehansen.workers.dev/companion?code=AB12", 160);
   assert.ok(svg.startsWith("<svg "));

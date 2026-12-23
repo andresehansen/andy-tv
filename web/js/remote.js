@@ -41,6 +41,36 @@
     }, waitMs);
   }
 
+  function findVerticalNeighborIndex(rects, activeIdx, direction) {
+    if (!rects || activeIdx < 0 || activeIdx >= rects.length) return -1;
+    const cur = rects[activeIdx];
+    const curCx = (cur.left + cur.right) / 2;
+    const candidates = [];
+    for (let i = 0; i < rects.length; i++) {
+      if (i === activeIdx) continue;
+      const r = rects[i];
+      if (direction === "down" && r.top >= cur.bottom - 8) {
+        candidates.push({ i, gap: r.top - cur.bottom, rowY: r.top, cx: (r.left + r.right) / 2 });
+      } else if (direction === "up" && r.bottom <= cur.top + 8) {
+        candidates.push({ i, gap: cur.top - r.bottom, rowY: r.bottom, cx: (r.left + r.right) / 2 });
+      }
+    }
+    if (!candidates.length) return -1;
+    let minGap = Infinity;
+    for (const c of candidates) {
+      if (c.gap < minGap) minGap = c.gap;
+    }
+    // Considerar todas las tarjetas pertenecientes a la misma fila visual más cercana
+    const nearestRow = candidates.filter(c => c.gap <= minGap + 18);
+    let best = nearestRow[0];
+    let bestDx = Math.abs(best.cx - curCx);
+    for (let j = 1; j < nearestRow.length; j++) {
+      const dx = Math.abs(nearestRow[j].cx - curCx);
+      if (dx < bestDx) { bestDx = dx; best = nearestRow[j]; }
+    }
+    return best.i;
+  }
+
   function handleHomeArrows(key) {
     const headerBtns = Array.from(document.querySelectorAll("#view-home .header-action-btn"));
     const cards = Array.from(document.querySelectorAll("#channels-container .channel-card"));
@@ -48,25 +78,21 @@
     const hIdx = headerBtns.indexOf(active);
     const cIdx = cards.indexOf(active);
 
-    const grid = document.getElementById("channels-container");
-    let cols = 4;
-    if (grid) {
-      const count = window.getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length;
-      if (count >= 1) cols = count;
-    }
-
     const genreBtns = Array.from(document.querySelectorAll("#genre-filter-bar .genre-pill"));
     const gIdx = genreBtns.indexOf(active);
 
     if (cIdx >= 0) {
       if (key === "ArrowRight" && cIdx + 1 < cards.length) cards[cIdx + 1].focus();
       else if (key === "ArrowLeft" && cIdx - 1 >= 0) cards[cIdx - 1].focus();
-      else if (key === "ArrowDown") cards[Math.min(cards.length - 1, cIdx + cols)].focus();
-      else if (key === "ArrowUp") {
-        if (cIdx - cols >= 0) {
-          cards[cIdx - cols].focus();
-        } else if (cIdx > 0 && cards[0].getBoundingClientRect().top + 10 < cards[cIdx].getBoundingClientRect().top) {
-          cards[0].focus();
+      else if (key === "ArrowDown") {
+        const rects = cards.map(el => el.getBoundingClientRect());
+        const nextIdx = findVerticalNeighborIndex(rects, cIdx, "down");
+        if (nextIdx >= 0) cards[nextIdx].focus();
+      } else if (key === "ArrowUp") {
+        const rects = cards.map(el => el.getBoundingClientRect());
+        const prevIdx = findVerticalNeighborIndex(rects, cIdx, "up");
+        if (prevIdx >= 0) {
+          cards[prevIdx].focus();
         } else if (genreBtns.length) {
           (genreBtns.find(b => b.classList.contains("active")) || genreBtns[0]).focus();
         } else if (headerBtns.length) {
@@ -166,11 +192,11 @@
     if (rIdx >= 0) {
       if (key === "ArrowDown" && rIdx + 1 < rows.length) {
         rows[rIdx + 1].focus();
-        try { rows[rIdx + 1].scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {}
+        try { rows[rIdx + 1].scrollIntoView({ block: "nearest", behavior: "auto" }); } catch (e) {}
       } else if (key === "ArrowUp") {
         if (rIdx - 1 >= 0) {
           rows[rIdx - 1].focus();
-          try { rows[rIdx - 1].scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {}
+          try { rows[rIdx - 1].scrollIntoView({ block: "nearest", behavior: "auto" }); } catch (e) {}
         } else if (pills.length) {
           (pills.find(b => b.classList.contains("active")) || pills[0]).focus();
         } else if (closeBtn) {
@@ -288,5 +314,5 @@
     window.addEventListener("keydown", onKeyDown);
   }
 
-  root.AndyRemote = { init, hasLongerChannelPrefix };
+  root.AndyRemote = { init, hasLongerChannelPrefix, _internals: { findVerticalNeighborIndex } };
 })(typeof window !== "undefined" ? window : globalThis);

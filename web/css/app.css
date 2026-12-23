@@ -117,8 +117,6 @@ header.app-header {
   position: relative;
   display: flex;
   flex-direction: column;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 176px;
   background: linear-gradient(160deg, var(--bg-card) 0%, #0b1220 100%);
   border: 2px solid var(--border-subtle);
   border-radius: 16px;
@@ -129,7 +127,7 @@ header.app-header {
   gap: 8px;
   contain: layout style paint;
   content-visibility: auto;
-  contain-intrinsic-size: 168px;
+  contain-intrinsic-size: auto 176px;
   transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
 }
 .card-accent-bar { position: absolute; top: 0; left: 0; right: 0; height: 4px; background: var(--ch-accent, #38bdf8); opacity: 0.9; }
@@ -272,7 +270,7 @@ video#tv-video { object-fit: contain; }
 .guide-genre-header { display: flex; align-items: center; gap: 10px; padding: 8px 4px 4px; margin-top: 6px; border-bottom: 1px solid rgba(56, 189, 248, 0.28); font-size: 0.9rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent-sky); }
 .guide-genre-header:first-child { margin-top: 0; padding-top: 2px; }
 .guide-grid-body { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 6px; }
-.guide-row { display: flex; align-items: stretch; gap: 10px; }
+.guide-row { display: flex; align-items: stretch; gap: 10px; contain: layout style; content-visibility: auto; contain-intrinsic-size: auto 56px; }
 .guide-channel-btn { display: flex; align-items: center; gap: 10px; width: 210px; flex-shrink: 0; padding: 8px 12px; background: #172540; border: 2px solid var(--border-subtle); border-radius: 12px; color: #ffffff; font-weight: 800; cursor: pointer; outline: none; }
 .guide-channel-btn:focus, .guide-channel-btn:hover { border-color: var(--accent-gold); background: #1e3a5f; }
 .guide-ch-num { color: var(--accent-gold); font-weight: 900; min-width: 22px; }

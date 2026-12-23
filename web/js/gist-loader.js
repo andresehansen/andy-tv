@@ -220,16 +220,20 @@
     } catch (e) {}
   }
 
+  function getCachedRaw() {
+    try { return localStorage.getItem(GIST_CACHE_KEY) || ""; } catch (e) { return ""; }
+  }
+
   function getCachedChannels() {
     try {
-      const raw = localStorage.getItem(GIST_CACHE_KEY);
+      const raw = getCachedRaw();
       return raw ? normalizeGistPayload(JSON.parse(raw)) : [];
     } catch (e) { return []; }
   }
 
-  async function fetchGistChannels(url, proxyUrl) {
+  async function fetchGistChannelsWithMeta(url, proxyUrl) {
     const target = resolveRawGistUrl(url || getSavedUrl());
-    if (!target) return [];
+    if (!target) return { channels: [], raw: "", changed: false };
     const sep = target.includes("?") ? "&" : "?";
     const busted = `${target}${sep}t=${Date.now()}`;
     let res = await fetch(busted, { cache: "no-store" }).catch(() => null);
@@ -239,16 +243,28 @@
     }
     if (!res || !res.ok) throw new Error("No se pudo descargar el Gist");
     const json = await res.json();
-    try { localStorage.setItem(GIST_CACHE_KEY, JSON.stringify(json)); } catch (e) {}
-    return normalizeGistPayload(json);
+    const raw = JSON.stringify(json);
+    const prevRaw = getCachedRaw();
+    const changed = raw !== prevRaw;
+    if (changed) {
+      try { localStorage.setItem(GIST_CACHE_KEY, raw); } catch (e) {}
+    }
+    return { channels: normalizeGistPayload(json), raw, changed };
+  }
+
+  async function fetchGistChannels(url, proxyUrl) {
+    const res = await fetchGistChannelsWithMeta(url, proxyUrl);
+    return res.channels;
   }
 
   return {
     resolveRawGistUrl,
     getSavedUrl,
     setSavedUrl,
+    getCachedRaw,
     getCachedChannels,
     fetchGistChannels,
+    fetchGistChannelsWithMeta,
     normalizeGistPayload,
     mergeIntoChannels,
     _internals: { mergeHeadersCaseInsensitive, normalizeSource }
