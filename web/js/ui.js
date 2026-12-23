@@ -487,7 +487,7 @@
     const fav = isFavorite(ch.id);
     btn.classList.toggle("is-fav", fav);
     const lbl = btn.querySelector(".btn-lbl");
-    if (lbl) lbl.textContent = fav ? "★ Fav" : "Fav";
+    if (lbl) lbl.textContent = fav ? "Favorito" : "Fav";
   }
 
   function revealOverlay(keepLonger, osdOnly) {
