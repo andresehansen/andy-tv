@@ -353,3 +353,97 @@ test("AndyPlayer YouTube audio: reactiva unMute() y volumen 100 al reutilizar yt
   assert.equal(ytInstance.muted, false, "LN+ debe sonar al abrirse tras volver al inicio");
   assert.equal(ytInstance.volume, 100);
 });
+
+test("AndyPlayer Canal 9 / YouTube Live: salta al borde en vivo si arranca >3 min atrás (12h DVR) y NO toca vivos normales", () => {
+  const playerCode = fs.readFileSync(path.join(__dirname, "..", "web", "js", "player.js"), "utf8");
+  const mockHost = { style: {}, innerHTML: "" };
+  const mockVideo = { style: {}, pause() {}, removeAttribute() {}, load() {} };
+  const mockIframe = { style: {}, src: "" };
+  let ytInstance = null;
+  let mockDur = 0;
+  let mockCur = 0;
+  let timers = [];
+  class MockYTPlayer {
+    constructor(elId, opts) {
+      this.muted = false;
+      this.volume = 100;
+      this.seeks = [];
+      this.events = opts.events || {};
+      ytInstance = this;
+      if (this.events.onReady) this.events.onReady({ target: this });
+    }
+    mute() { this.muted = true; }
+    unMute() { this.muted = false; }
+    isMuted() { return this.muted; }
+    setVolume(v) { this.volume = v; }
+    getVolume() { return this.volume; }
+    stopVideo() {}
+    playVideo() {}
+    getPlayerState() { return 1; }
+    getDuration() { return mockDur; }
+    getCurrentTime() { return mockCur; }
+    seekTo(t, allow) { this.seeks.push({ t, allow }); mockCur = t; }
+    loadVideoById() {}
+    destroy() {}
+  }
+  const ctx = {
+    window: {},
+    document: {
+      documentElement: { style: {} },
+      body: { style: {} },
+      head: { appendChild() {} },
+      createElement: () => ({}),
+      getElementById: (id) => {
+        if (id === "yt-player-host") return mockHost;
+        if (id === "tv-video") return mockVideo;
+        if (id === "tv-iframe") return mockIframe;
+        return null;
+      }
+    },
+    YT: { Player: MockYTPlayer },
+    setTimeout: (fn, ms) => { const id = timers.length + 1; timers.push({ id, fn, ms, cleared: false }); return id; },
+    clearTimeout: (id) => { const t = timers.find(x => x.id === id); if (t) t.cleared = true; },
+    setInterval: () => 0,
+    clearInterval: () => {},
+    localStorage: { getItem: () => null, setItem: () => {} }
+  };
+  ctx.globalThis = ctx;
+  ctx.window = ctx;
+  vm.runInNewContext(playerCode, ctx);
+
+  const testChannels = [
+    { id: "elnueve", number: 3, name: "El Nueve", sources: [{ type: "youtube-live", ytVideoId: "yGLVhAklLyM" }] },
+    { id: "c5n", number: 8, name: "C5N", sources: [{ type: "youtube-live", ytVideoId: "rZtTUCxpPuI" }] }
+  ];
+  ctx.AndyPlayer.init(testChannels, {});
+  timers.find(t => t.ms === 600).fn();
+  ctx.onYouTubeIframeAPIReady();
+
+  // Caso 1: Canal 9 arranca con dur=0 en t=1200ms y luego dur=43200 (12h), cur=12s -> DEBE saltar a 43198
+  timers = [];
+  mockDur = 0; mockCur = 0;
+  ctx.AndyPlayer.openChannel(0);
+  ytInstance.events.onStateChange({ target: ytInstance, data: 1 });
+  const t1200 = timers.find(t => t.ms === 1200 && !t.cleared);
+  assert.ok(t1200, "Debe programar chequeo diferido a 1200ms");
+  t1200.fn(); // dur=0 -> programa reintento a 1600ms
+  assert.equal(ytInstance.seeks.length, 0);
+
+  mockDur = 43200; mockCur = 12;
+  const t1600 = timers.find(t => t.ms === 1600 && !t.cleared);
+  assert.ok(t1600, "Debe reintentar chequeo si dur era 0");
+  t1600.fn();
+  assert.equal(ytInstance.seeks.length, 1);
+  assert.equal(ytInstance.seeks[0].t, 43198);
+
+  // Caso 2: C5N arranca normal (dur=3600, cur=3565 -> 35s detrás) -> NO debe hacer seekTo
+  timers = [];
+  ytInstance.seeks = [];
+  mockDur = 3600; mockCur = 3565;
+  ctx.AndyPlayer.openChannel(1);
+  ytInstance.events.onStateChange({ target: ytInstance, data: 1 });
+  const tNorm = timers.find(t => t.ms === 1200 && !t.cleared);
+  assert.ok(tNorm);
+  tNorm.fn();
+  assert.equal(ytInstance.seeks.length, 0, "No debe hacer seekTo innecesario en vivos con atraso normal (<3 min)");
+});

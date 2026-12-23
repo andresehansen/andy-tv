@@ -1160,7 +1160,9 @@
           if (lbl) {
             lbl.textContent = (totalSrc === 1 && curSrc && curSrc.type === "youtube-playlist")
               ? "Sig. Video"
-              : `Señal ${(ch.currentSourceIndex || 0) + 1}/${totalSrc}`;
+              : ((totalSrc === 1 && curSrc && curSrc.type === "youtube-live")
+                ? "↻ Al Vivo"
+                : `Señal ${(ch.currentSourceIndex || 0) + 1}/${totalSrc}`);
           }
         }
         updateFavPlayerButton();

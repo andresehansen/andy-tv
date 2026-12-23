@@ -45,10 +45,12 @@
   let ytRevealTimer = null;
   let ytAutoPlayTimer = null;
   let ytUnmuteVerifyTimer = null;
+  let ytLiveSnapTimer = null;
   let ytIdleDestroyTimer = null;
   let ytQualityPollTimer = null;
   let ytLastReportedQuality = "";
   let ytNeedsLiveSnap = false;
+  let ytLiveLagRemounted = false;
   let ytTuningGraceUntil = 0;
   let ytError5Retried = false;
 
@@ -332,6 +334,64 @@
     }, 350);
   }
 
+  function scheduleYouTubeLiveSnapCheck(playerObj, expectedVid, attempt) {
+    clearTimeout(ytLiveSnapTimer);
+    if (!playerObj || activeEngine !== "youtube" || ytQueueActive || ytCurrentPlaylistId) return;
+    const step = attempt || 0;
+    const delays = [1200, 1600, 2200];
+    if (step >= delays.length) return;
+    ytLiveSnapTimer = setTimeout(() => {
+      if (activeEngine !== "youtube" || ytCurrentVideoId !== expectedVid || ytQueueActive || ytCurrentPlaylistId) return;
+      try {
+        const dur = Number(playerObj.getDuration && playerObj.getDuration()) || 0;
+        const cur = Number(playerObj.getCurrentTime && playerObj.getCurrentTime()) || 0;
+        if (dur <= 0) {
+          // YouTube aún no pobló getDuration() -> reintentar en el siguiente escalón
+          scheduleYouTubeLiveSnapCheck(playerObj, expectedVid, step + 1);
+          return;
+        }
+        const lag = dur - cur;
+        // Vivos normales arrancan 20-45s detrás de getDuration(): NO hacer seekTo si atraso <= 3 min
+        if (dur > 240 && lag > 180 && typeof playerObj.seekTo === "function") {
+          playerObj.seekTo(Math.max(0, dur - 2), true);
+          if (typeof playerObj.playVideo === "function") playerObj.playVideo();
+          ensureYouTubeUnmuted(playerObj);
+          // Verificar 1.6s después si efectivamente saltó al borde en vivo
+          ytLiveSnapTimer = setTimeout(() => {
+            if (activeEngine !== "youtube" || ytCurrentVideoId !== expectedVid || ytQueueActive || ytCurrentPlaylistId) return;
+            try {
+              const d2 = Number(playerObj.getDuration && playerObj.getDuration()) || 0;
+              const c2 = Number(playerObj.getCurrentTime && playerObj.getCurrentTime()) || 0;
+              if (d2 > 240 && (d2 - c2) > 180) {
+                playerObj.seekTo(Math.max(0, d2 - 2), true);
+                if (typeof playerObj.playVideo === "function") playerObj.playVideo();
+                ensureYouTubeUnmuted(playerObj);
+                // Último recurso (máx. 1 vez por sintonía): si sigue >3 min atrás tras 2do seekTo, remontar limpio
+                if (!ytLiveLagRemounted) {
+                  ytLiveSnapTimer = setTimeout(() => {
+                    if (activeEngine !== "youtube" || ytCurrentVideoId !== expectedVid || ytQueueActive || ytCurrentPlaylistId) return;
+                    try {
+                      const d3 = Number(playerObj.getDuration && playerObj.getDuration()) || 0;
+                      const c3 = Number(playerObj.getCurrentTime && playerObj.getCurrentTime()) || 0;
+                      if (d3 > 240 && (d3 - c3) > 180) {
+                        ytLiveLagRemounted = true;
+                        try { ytPlayer.destroy(); } catch (e) {}
+                        ytPlayer = null;
+                        ytPlayerReady = false;
+                        ytCurrentVideoId = null;
+                        mountOrLoadYouTube(expectedVid, false, false, true);
+                      }
+                    } catch (e) {}
+                  }, 1600);
+                }
+              }
+            } catch (e) {}
+          }, 1600);
+        }
+      } catch (e) {}
+    }, delays[step]);
+  }
+
   function requestYtHdQuality(playerObj) {
     if (!playerObj) return;
     try {
@@ -358,7 +418,7 @@
     ytRevealTimer = setTimeout(revealYtHost, 1600);
   }
 
-  function mountOrLoadYouTube(videoId, keepPlaylistQueue, isError5Retry) {
+  function mountOrLoadYouTube(videoId, keepPlaylistQueue, isError5Retry, isLiveLagRemount) {
     const host = getYtHostEl();
     const iframe = getIframeEl();
     if (!host) return;
@@ -376,11 +436,13 @@
     clearTimeout(ytPlayingFallbackTimer);
     clearTimeout(ytAutoPlayTimer);
     clearTimeout(ytUnmuteVerifyTimer);
+    clearTimeout(ytLiveSnapTimer);
     clearTimeout(ytIdleDestroyTimer);
     ytCurrentVideoId = videoId;
     ytNeedsLiveSnap = !keepPlaylistQueue;
     ytTuningGraceUntil = Date.now() + 2600;
     if (!isError5Retry) ytError5Retried = false;
+    if (!isLiveLagRemount) ytLiveLagRemounted = false;
     if (!keepPlaylistQueue) {
       ytCurrentPlaylistId = null;
       ytQueueActive = null;
@@ -399,8 +461,12 @@
       try {
         // Reactivar audio SIEMPRE al reutilizar ytPlayer (pauseYouTubeIfActive lo silenció al salir a HLS/Inicio)
         ensureYouTubeUnmuted(ytPlayer);
-        // loadVideoById reproduce un video individual limpio (SIN carteles ⏮ ❚❚ ⏭ de playlist)
-        ytPlayer.loadVideoById({ videoId, suggestedQuality: currentMaxHeight === 480 ? "large" : (currentMaxHeight === 720 ? "hd720" : "hd1080") });
+        // En vivos DVR (ej. Canal 9), pasar string videoId evita el bug de startSeconds=0 de la sintaxis objeto
+        if (!keepPlaylistQueue) {
+          ytPlayer.loadVideoById(videoId);
+        } else {
+          ytPlayer.loadVideoById({ videoId, suggestedQuality: currentMaxHeight === 480 ? "large" : (currentMaxHeight === 720 ? "hd720" : "hd1080") });
+        }
         ensureYouTubeUnmuted(ytPlayer);
         scheduleYouTubeUnmuteVerify(ytPlayer);
         requestYtHdQuality(ytPlayer);
@@ -481,6 +547,7 @@
               if (ytNeedsLiveSnap && !ytQueueActive && !ytCurrentPlaylistId) {
                 ytNeedsLiveSnap = false;
                 requestYtHdQuality(ev.target);
+                scheduleYouTubeLiveSnapCheck(ev.target, ytCurrentVideoId, 0);
               }
               revealYtHost();
               hooks.onPlaying({ engine: "youtube" });
@@ -699,6 +766,7 @@
     clearTimeout(ytRevealTimer);
     clearTimeout(ytAutoPlayTimer);
     clearTimeout(ytUnmuteVerifyTimer);
+    clearTimeout(ytLiveSnapTimer);
     clearInterval(ytQualityPollTimer);
     ytQualityPollTimer = null;
     ytLastReportedQuality = "";
@@ -1144,6 +1212,11 @@
             return;
           } catch (e) {}
         }
+      }
+      if (only.type === "youtube-live") {
+        snapYouTubeToLiveEdge();
+        hooks.onToast({ number: channel.number, name: channel.name, subtitle: "Sincronizando al borde en vivo..." });
+        return;
       }
       hooks.onToast({
         number: channel.number,
